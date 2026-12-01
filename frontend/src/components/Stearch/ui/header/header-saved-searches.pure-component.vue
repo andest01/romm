@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn, RMenu, RMenuItem, RTextField } from "@/lib";
+import { RButton, RMenu, RMenuItem, RTextField } from "@/lib";
 
 defineProps<{
   label: string;
@@ -18,7 +18,7 @@ defineEmits<{ "update:name": [name: string]; save: []; load: [id: number] }>();
 <template>
   <RMenu location="bottom end" :close-on-content-click="false">
     <template #activator="{ props: activatorProps }">
-      <RBtn v-bind="activatorProps" variant="text">{{ label }}</RBtn>
+      <RButton v-bind="activatorProps" variant="text">{{ label }}</RButton>
     </template>
     <div class="stearch-saved-searches">
       <RTextField
@@ -27,9 +27,9 @@ defineEmits<{ "update:name": [name: string]; save: []; load: [id: number] }>();
         :aria-label="nameLabel"
         @update:model-value="$emit('update:name', $event)"
       />
-      <RBtn variant="outlined" :disabled="!canSave" @click="$emit('save')">
+      <RButton variant="outlined" :disabled="!canSave" @click="$emit('save')">
         {{ saveLabel }}
-      </RBtn>
+      </RButton>
       <p aria-live="polite" class="stearch-saved-searches__message">
         {{ message }}
       </p>

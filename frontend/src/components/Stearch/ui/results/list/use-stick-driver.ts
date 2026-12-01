@@ -1,6 +1,6 @@
 import { useRafFn } from "@vueuse/core";
 import { onBeforeUnmount, onMounted } from "vue";
-import { usePadRafFn } from "@/composables/useGamepad";
+import { usePadRafFn } from "@/composables/usePadRafFn";
 
 /** Frames longer than this (a stall, a hidden tab) don't jump the scroll. */
 const MAX_FRAME_MS = 50;

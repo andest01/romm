@@ -90,6 +90,20 @@ describe("selectFieldPreviews", () => {
     expect(cleared.summary).toBeNull();
   });
 
+  it("says when the chosen platforms are excluded", () => {
+    // Arrange
+    const actions: StearchAction[] = [
+      { type: "query/set", patch: { platformIds: [1, 2] } },
+      { type: "query/set", patch: { platformsLogic: "none" } },
+    ];
+
+    // Act
+    const field = previewAfter(actions, "platformIds");
+
+    // Assert
+    expect(field.summary).toBe("platforms: none of 2");
+  });
+
   it("shows a range in hours", () => {
     // Arrange
     const actions = buildRangeActions({ bound: "min", value: 2 });

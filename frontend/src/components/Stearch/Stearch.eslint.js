@@ -21,6 +21,7 @@ const stearchPlugin = {
 const UP_ONLY =
   "Selectors and their types reach up the tree or across to peers, never down: move what's shared up to where both sides can import it.";
 
+/** @type {import("eslint").Linter.Config[]} */
 export default [
   // Selector imports flow from the trunk out to the leaves, never back.
   {

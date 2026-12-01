@@ -27,7 +27,7 @@ export const buildLabels = (t: (key: LabelKey) => string) => ({
   "platform.show-playables": t("platform.show-playables"),
   "platform.show-ra": t("platform.show-ra"),
   "platform.show-verified": t("platform.show-verified"),
-  "platform.tags": t("platform.tags"),
+  "platform.tag": t("platform.tag"),
   "rom.age-ratings": t("rom.age-ratings"),
   "rom.collections": t("rom.collections"),
   "rom.companies": t("rom.companies"),

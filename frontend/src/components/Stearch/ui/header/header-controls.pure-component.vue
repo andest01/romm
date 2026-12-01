@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from "vue";
-import { RBtn, RMenu, RMenuItem, RSegmentedControl } from "@/lib";
+import { RButton, RMenu, RMenuItem, RSegmentedControl } from "@/lib";
 import type { StearchAction } from "../../store/stearch.actions";
 import FieldPicker from "../filters/fields/field-picker/field-picker.pure-component.vue";
 import type { HeaderProps } from "./header.props";
@@ -20,14 +20,17 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
   <div class="stearch-header-controls" role="group" :aria-label="groupLabel">
     <RMenu location="bottom start" :close-on-content-click="false">
       <template #activator="{ props: activatorProps }">
-        <RBtn v-bind="activatorProps" variant="outlined">
+        <RButton v-bind="activatorProps" variant="outlined">
           {{ filters.addLabel }}
-        </RBtn>
+        </RButton>
       </template>
       <template v-if="filters.openField">
-        <RBtn variant="text" @click="$emit('press', filters.closeFieldActions)">
+        <RButton
+          variant="text"
+          @click="$emit('press', filters.closeFieldActions)"
+        >
           {{ filters.closeFieldLabel }}
-        </RBtn>
+        </RButton>
         <FieldPicker
           :field="filters.openField"
           @press="$emit('press', $event)"
@@ -43,16 +46,16 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
       </template>
     </RMenu>
     <component :is="savedSearches" v-if="savedSearches" />
-    <RBtn
+    <RButton
       variant="text"
       :aria-pressed="advanced.isOpen"
       @click="$emit('press', advanced.actions)"
     >
       {{ advanced.label }}
-    </RBtn>
+    </RButton>
     <RMenu location="bottom end" :close-on-content-click="false">
       <template #activator="{ props: activatorProps }">
-        <RBtn
+        <RButton
           v-bind="activatorProps"
           variant="outlined"
           :aria-label="sort.accessibleLabel"
@@ -64,7 +67,7 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
           <span class="stearch-header-controls__sort-short" aria-hidden="true">
             {{ sort.shortLabel }}
           </span>
-        </RBtn>
+        </RButton>
       </template>
       <p class="stearch-header-controls__sort-title">{{ sort.sortByLabel }}</p>
       <RMenuItem

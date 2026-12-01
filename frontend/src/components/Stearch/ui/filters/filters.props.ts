@@ -8,6 +8,7 @@ export interface BarVerb {
 
 /** One row of verbs, for the filters' header or footer. */
 export interface BarProps {
-  title: string | null;
+  /** Not `title`, which is also the HTML attribute and typed `string`. */
+  heading: string | null;
   verbs: readonly BarVerb[];
 }

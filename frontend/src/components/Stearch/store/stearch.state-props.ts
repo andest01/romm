@@ -1,5 +1,6 @@
 import type { ReadonlyDeep } from "type-fest";
 import type { CustomLimitOffsetPage_SimpleRomSchema_ as GetRomsResponse } from "@/__generated__/models/CustomLimitOffsetPage_SimpleRomSchema_";
+import type { RomFiltersDict } from "@/__generated__/models/RomFiltersDict";
 import type { SimpleRomSchema } from "@/__generated__/models/SimpleRomSchema";
 import type { GetRomsParams } from "@/services/api/rom";
 import type { GalleryOrderKey } from "@/stores/galleryRoms";
@@ -36,9 +37,9 @@ type SearchParams = Omit<
   | "offset"
   | "signal"
   | "withCharIndex"
-  | "withFilterValues"
   | "withRomIdIndex"
   | "withTotal"
+  | "romIds"
   | "collectionId"
   | "virtualCollectionId"
   | "smartCollectionId"
@@ -103,15 +104,12 @@ export type StearchCheckedRom = ReadonlyDeep<
   }
 >;
 
-export type StearchFilterValues = ReadonlyDeep<
-  GetRomsResponse["filter_values"]
->;
+export type StearchFilterValues = ReadonlyDeep<RomFiltersDict>;
 
 export type StearchPage = ReadonlyDeep<
   Pick<GetRomsResponse, "total" | "char_index" | "rom_id_index">
 > & {
   readonly items: readonly StearchRom[];
-  readonly filter_values: StearchFilterValues;
 };
 
 /** One request id covers a query and all of its windows. */

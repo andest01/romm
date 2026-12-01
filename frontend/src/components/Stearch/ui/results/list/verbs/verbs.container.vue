@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import GameActionBtn from "@/components/GameActions/GameActionBtn.vue";
+import GameActionButton from "@/components/GameActions/GameActionButton.vue";
 import type { VerbsProps } from "../item.props";
 
 defineProps<VerbsProps>();
@@ -7,14 +7,14 @@ defineProps<VerbsProps>();
 
 <template>
   <span class="stearch-verbs" @click.stop>
-    <GameActionBtn
+    <GameActionButton
       v-if="!isCompact"
       :rom="rom"
       action="favorite"
       size="small"
       variant="bare"
     />
-    <GameActionBtn :rom="rom" action="more" size="small" variant="bare" />
+    <GameActionButton :rom="rom" action="more" size="small" variant="bare" />
   </span>
 </template>
 

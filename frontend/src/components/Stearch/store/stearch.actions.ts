@@ -4,6 +4,7 @@ import type {
   AttentionCoreConcept,
   IStearchState,
   MultiKey,
+  StearchFilterValues,
   StearchPage,
   StearchQuery,
 } from "./stearch.state-props";
@@ -45,6 +46,10 @@ export type StearchWindowAction =
       readonly type: "window/wanted";
       readonly offset: number;
       readonly pace: LoadPace;
+    }
+  | {
+      readonly type: "filter-values/loaded";
+      readonly values: StearchFilterValues;
     }
   | { readonly type: "window/requested"; readonly requestId: number }
   | {

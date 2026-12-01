@@ -4,13 +4,18 @@ import {
   type Handlers,
   type StearchAction,
 } from "./stearch.actions";
-import type { IStearchState, StearchQuery } from "./stearch.state-props";
+import type {
+  IStearchState,
+  StearchFilterValues,
+  StearchQuery,
+} from "./stearch.state-props";
 
 export const INITIAL_QUERY: StearchQuery = {
   searchTerm: null,
   sort: [{ param: "name", dir: "asc" }],
   groupByMetaId: false,
   platformIds: [],
+  platformsLogic: "any",
   filterMatched: null,
   filterFavorites: null,
   filterDuplicates: null,
@@ -52,6 +57,22 @@ export const INITIAL_QUERY: StearchQuery = {
   tagsLogic: "any",
 };
 
+export const NO_FILTER_VALUES: StearchFilterValues = {
+  genres: [],
+  franchises: [],
+  collections: [],
+  companies: [],
+  publishers: [],
+  developers: [],
+  game_modes: [],
+  age_ratings: [],
+  player_counts: [],
+  regions: [],
+  languages: [],
+  tags: [],
+  platforms: [],
+};
+
 export const INITIAL_STEARCH_STATE: IStearchState = {
   query: INITIAL_QUERY,
   view: {
@@ -67,21 +88,7 @@ export const INITIAL_STEARCH_STATE: IStearchState = {
     status: { kind: "idle" },
     ids: [],
     bucketIndex: {},
-    filterValues: {
-      genres: [],
-      franchises: [],
-      collections: [],
-      companies: [],
-      publishers: [],
-      developers: [],
-      game_modes: [],
-      age_ratings: [],
-      player_counts: [],
-      regions: [],
-      languages: [],
-      tags: [],
-      platforms: [],
-    },
+    filterValues: NO_FILTER_VALUES,
     windows: {},
   },
   attention: { activeId: null, selectedIds: [] },
@@ -145,6 +152,10 @@ const HANDLERS: Handlers<IStearchState, StearchAction> = {
   }),
   // A request for an effect; it changes no state by itself.
   "window/wanted": (state) => state,
+  "filter-values/loaded": (state, { values }) => ({
+    ...state,
+    results: { ...state.results, filterValues: values },
+  }),
   // A new search starts at the top, so nothing from the old list carries over.
   "window/requested": (state, { requestId }) => {
     const loading = {
@@ -175,7 +186,7 @@ const HANDLERS: Handlers<IStearchState, StearchAction> = {
               status: { kind: "ready", requestId },
               ids: page.rom_id_index,
               bucketIndex: page.char_index,
-              filterValues: page.filter_values,
+              filterValues: state.results.filterValues,
               windows: { 0: page.items },
             }
           : {

@@ -1,7 +1,9 @@
 import type { CustomLimitOffsetPage_SimpleRomSchema_ as GetRomsResponse } from "@/__generated__/models/CustomLimitOffsetPage_SimpleRomSchema_";
+import type { RomFiltersDict } from "@/__generated__/models/RomFiltersDict";
 import type { SimpleRomSchema } from "@/__generated__/models/SimpleRomSchema";
 import type { GetRomsParams } from "@/services/api/rom";
 import { romFixture, romMetadataFixture } from "@/utils/rom.fixtures";
+import type { StearchSource } from "./Stearch.data-source";
 
 const PLATFORMS = ["SNES", "PlayStation", "Game Boy", "Saturn"];
 const REGIONS = ["USA", "Japan", "Europe"];
@@ -16,22 +18,6 @@ const TITLES = [
   "Metroid",
   "Zelda",
 ];
-const NO_FILTER_VALUES: GetRomsResponse["filter_values"] = {
-  genres: [],
-  franchises: [],
-  collections: [],
-  companies: [],
-  publishers: [],
-  developers: [],
-  game_modes: [],
-  age_ratings: [],
-  player_counts: [],
-  regions: [],
-  languages: [],
-  tags: [],
-  platforms: [],
-};
-
 /** Full API objects: the same shape `GET /roms` returns. */
 export const STEARCH_LIBRARY: SimpleRomSchema[] = Array.from(
   { length: 1000 },
@@ -161,7 +147,9 @@ export function buildFakePage(params: GetRomsParams): GetRomsResponse {
   const matches = STEARCH_LIBRARY.filter(
     (rom) =>
       (rom.name ?? rom.fs_name).toLowerCase().includes(term) &&
-      (platformIds.length === 0 || platformIds.includes(rom.platform_id)) &&
+      (platformIds.length === 0 ||
+        platformIds.includes(rom.platform_id) !==
+          (params.platformsLogic === "none")) &&
       (regions.length === 0 || rom.regions.some((r) => regions.includes(r))) &&
       (languages.length === 0 ||
         rom.languages.some((l) => languages.includes(l))),
@@ -186,21 +174,39 @@ export function buildFakePage(params: GetRomsParams): GetRomsResponse {
     offset,
     char_index: charIndex,
     rom_id_index: matches.map((rom) => rom.id),
-    filter_values: {
-      ...NO_FILTER_VALUES,
-      genres: ["Action", "Platformer", "RPG"],
-      tags: ["Co-op", "Classic"],
-      regions: REGIONS,
-      languages: LANGUAGES,
-      platforms: [1, 2, 3, 4],
-    },
   };
 }
 
-/** Stands in for `romApi.getRoms`, with the same call and return shape. */
-export async function fakeGetRoms(
-  params: GetRomsParams,
-): Promise<{ data: GetRomsResponse }> {
-  await new Promise((resolve) => setTimeout(resolve, Math.random() * 1000));
-  return { data: buildFakePage(params) };
+/** Fresh arrays each call, because the seam freezes what it's given. */
+export function buildFakeFilterValues(): RomFiltersDict {
+  return {
+    genres: ["Action", "Platformer", "RPG"],
+    franchises: [],
+    collections: [],
+    companies: [],
+    publishers: [],
+    developers: [],
+    game_modes: [],
+    age_ratings: [],
+    player_counts: [],
+    regions: [...REGIONS],
+    languages: [...LANGUAGES],
+    tags: ["Co-op", "Classic"],
+    platforms: [1, 2, 3, 4],
+  };
 }
+
+const delay = () =>
+  new Promise((resolve) => setTimeout(resolve, Math.random() * 1000));
+
+/** Stands in for `romApi`, with the same calls and return shapes. */
+export const FAKE_SOURCE: StearchSource = {
+  async getRoms(params) {
+    await delay();
+    return { data: buildFakePage(params) };
+  },
+  async getFilterValues() {
+    await delay();
+    return { data: buildFakeFilterValues() };
+  },
+};

@@ -5,7 +5,7 @@
 
 ## Search
 
-`GET /api/roms` with `search_term` and the filter params. RomM matches and ranks; a client shouldn't reimplement either while online. `with_filter_values=true` returns the facets for the current result set.
+`GET /api/roms` with `search_term` and the filter params. RomM matches and ranks; a client shouldn't reimplement either while online. `GET /api/roms/filter-values` returns the filter options for a search term and platforms.
 
 ## Buckets
 

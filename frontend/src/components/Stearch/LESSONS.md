@@ -383,6 +383,13 @@ Nothing here is settled until the RomM side has been measured.
 - **Wrong second:** I let B fall off the top of the tree into history back, so one stray B left the page. It became a ladder ending at the app nav, and B never leaves.
 - **What it didn't need:** a new event vocabulary. RomM's "everything is keyboard" and its escape stack already carry B; entering a game is one `useEscapable`.
 
+## Catching up with master (177 commits)
+
+- **What:** filter options moved to their own endpoint, platforms gained an exclude switch, and `RBtn` and `GameActionBtn` were renamed.
+- **Seam:** the data source grew from one function to `getRoms` and `getFilterValues`. The options need their own action, request and scope key, so the store now owns a second fetch.
+- **Cost:** the renames touched 13 files, because each pure component imports its primitives directly.
+- **Not checked:** the page in a browser, and the backend bucket tests.
+
 ## Next measurements
 
 1. A shared 100k library for `/stearch` and `/search`.

@@ -106,7 +106,7 @@ export const STEARCH_FIELDS: readonly FieldCoreConcept[] = [
     "rom.player-count",
     "player_counts",
   ),
-  multi("selectedTags", "tagsLogic", "platform.tags", "tags"),
+  multi("selectedTags", "tagsLogic", "platform.tag", "tags"),
   triState("filterMatched", "platform.show-matched"),
   triState("filterFavorites", "platform.show-favorites"),
   triState("filterDuplicates", "platform.show-duplicates"),

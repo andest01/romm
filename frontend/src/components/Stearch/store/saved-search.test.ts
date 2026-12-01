@@ -7,6 +7,7 @@ const QUERY: StearchQuery = {
   ...INITIAL_QUERY,
   searchTerm: "zelda",
   platformIds: [3],
+  platformsLogic: "none",
   filterFavorites: false,
   selectedGenres: ["RPG"],
   genresLogic: "all",

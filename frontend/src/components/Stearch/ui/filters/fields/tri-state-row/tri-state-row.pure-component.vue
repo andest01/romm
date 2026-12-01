@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn, RIcon } from "@/lib";
+import { RButton, RIcon } from "@/lib";
 import type { StearchAction } from "../../../../store/stearch.actions";
 import type { ChoicePreview } from "../../filters-fields.props";
 
@@ -15,7 +15,7 @@ const ICONS = {
 </script>
 
 <template>
-  <RBtn
+  <RButton
     class="stearch-tri-state"
     variant="text"
     :data-state="choice.state"
@@ -23,7 +23,7 @@ const ICONS = {
   >
     <RIcon :icon="ICONS[choice.state]" size="16" />
     {{ choice.label }}
-  </RBtn>
+  </RButton>
 </template>
 
 <style scoped>

@@ -18,7 +18,6 @@ const page: StearchPage = {
   total: 0,
   char_index: {},
   rom_id_index: [],
-  filter_values: INITIAL.results.filterValues,
 };
 const USA: StearchAction = {
   type: "query/add",

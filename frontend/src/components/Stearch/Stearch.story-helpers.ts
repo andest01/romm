@@ -1,6 +1,6 @@
 import { toId } from "storybook/internal/csf";
 import { h, watchEffect, type Component, type CSSProperties } from "vue";
-import { fakeGetRoms } from "./Stearch.fake-api";
+import { FAKE_SOURCE } from "./Stearch.fake-api";
 import type { IStearchState } from "./store/stearch.state-props";
 import stearchStore from "./store/stearch.store";
 
@@ -15,7 +15,7 @@ export const renderContainer =
     components: { Part: part },
     setup() {
       const store = stearchStore();
-      store.connect(fakeGetRoms);
+      store.connect(FAKE_SOURCE);
       watchEffect(() => {
         store.state = args.state;
       });

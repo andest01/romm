@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn } from "@/lib";
+import { RButton } from "@/lib";
 import type { StearchAction } from "../../store/stearch.actions";
 import type { SelectionProps } from "./selection.props";
 
@@ -12,19 +12,19 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
   <div class="stearch-selection">
     <template v-if="selectedCount > 0">
       <span>{{ selectedCount }} {{ selectedLabel }}</span>
-      <RBtn variant="text" @click="$emit('press', clearActions)">
+      <RButton variant="text" @click="$emit('press', clearActions)">
         {{ clearLabel }}
-      </RBtn>
+      </RButton>
       <component :is="bulkAdd" v-if="bulkAdd" />
     </template>
     <span v-else>{{ resultCount }} {{ resultsLabel }}</span>
-    <RBtn
+    <RButton
       v-if="selectAllActions"
       variant="text"
       @click="$emit('press', selectAllActions)"
     >
       {{ selectAllLabel }} {{ resultCount }}
-    </RBtn>
+    </RButton>
   </div>
 </template>
 

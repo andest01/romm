@@ -34,6 +34,8 @@ const SECONDS_PER_HOUR = 3600;
 const LOGIC_LABELS = { any: "Any", all: "All", none: "None" } as const;
 const LOGIC_WORDS = { any: "", all: "all of ", none: "none of " } as const;
 const LOGIC_OPERATORS = ["any", "all", "none"] as const;
+// A game has one platform, so "all" has no meaning there.
+const PLATFORM_LOGIC_OPERATORS = ["any", "none"] as const;
 
 function logicWords(logic: string | null): string {
   return logic === "all" || logic === "none" ? LOGIC_WORDS[logic] : "";
@@ -141,12 +143,29 @@ function platformPreview(
   label: string,
 ): PlatformFieldPreview {
   const count = query[field.key].length;
+  const logic = query.platformsLogic;
   return {
     kind: "platform",
     id: field.id,
     label,
-    summary: count > 0 ? `${label}: ${count}` : null,
-    clearActions: [{ type: "query/set", patch: patchOf(field.key, []) }],
+    summary: count > 0 ? `${label}: ${logicWords(logic)}${count}` : null,
+    logic: PLATFORM_LOGIC_OPERATORS.map((operator) => ({
+      id: `${field.id}:${operator}`,
+      label: LOGIC_LABELS[operator],
+      isActive: logic === operator,
+      actions: [
+        { type: "query/set", patch: patchOf("platformsLogic", operator) },
+      ],
+    })),
+    clearActions: [
+      {
+        type: "query/set",
+        patch: {
+          ...patchOf(field.key, []),
+          ...patchOf("platformsLogic", "any"),
+        },
+      },
+    ],
   };
 }
 

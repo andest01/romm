@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn } from "@/lib";
+import { RButton } from "@/lib";
 import type { StearchAction } from "../../store/stearch.actions";
 import FieldPill from "../filters/fields/field-pill/field-pill.pure-component.vue";
 import type { HeaderFilters } from "./header.props";
@@ -17,9 +17,9 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
       :field="pill"
       @press="$emit('press', $event)"
     />
-    <RBtn variant="text" @click="$emit('press', clearActions)">
+    <RButton variant="text" @click="$emit('press', clearActions)">
       {{ clearLabel }}
-    </RBtn>
+    </RButton>
   </div>
 </template>
 

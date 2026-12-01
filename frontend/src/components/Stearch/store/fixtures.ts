@@ -1,5 +1,5 @@
-import { buildFakePage } from "../Stearch.fake-api";
-import { parsePage } from "../Stearch.schema";
+import { buildFakeFilterValues, buildFakePage } from "../Stearch.fake-api";
+import { parseFilterValues, parsePage } from "../Stearch.schema";
 import { buildLabels } from "./labels";
 import { selectRows } from "./rows.selectors";
 import type { ListRow, ListSlot } from "./rows.selectors";
@@ -20,6 +20,10 @@ export const LOADED_STEARCH_STATE: IStearchState = [
     requestId: REQUEST_ID,
     offset: 0,
     page: parsePage(buildFakePage({ limit: 48, offset: 0 })),
+  } as const,
+  {
+    type: "filter-values/loaded",
+    values: parseFilterValues(buildFakeFilterValues()),
   } as const,
 ].reduce(stearchReducer, INITIAL_STEARCH_STATE);
 

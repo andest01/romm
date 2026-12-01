@@ -5,8 +5,10 @@ import PlatformSelect from "@/components/shared/PlatformSelect.vue";
 import storePlatforms from "@/stores/platforms";
 import { selectPlatformIds } from "../../../../store/stearch.selectors";
 import stearchStore from "../../../../store/stearch.store";
+import type { LogicPreview } from "../../filters-fields.props";
+import LogicSwitch from "../logic-switch/logic-switch.pure-component.vue";
 
-defineProps<{ label: string }>();
+defineProps<{ label: string; logic: readonly LogicPreview[] }>();
 
 const { t } = useI18n();
 const store = stearchStore();
@@ -29,4 +31,5 @@ const selected = computed(() => selectPlatformIds(store.state));
         store.dispatch([{ type: 'query/set', patch: { platformIds: value } }])
     "
   />
+  <LogicSwitch :options="logic" @press="store.dispatch" />
 </template>

@@ -8,7 +8,10 @@ const actionsShown = (isCompact: boolean) =>
     props: { rom: STEARCH_ROW, isCompact },
     global: {
       stubs: {
-        GameActionBtn: { props: ["action"], template: "<i>{{ action }}</i>" },
+        GameActionButton: {
+          props: ["action"],
+          template: "<i>{{ action }}</i>",
+        },
       },
     },
   })

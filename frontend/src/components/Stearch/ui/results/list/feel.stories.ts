@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { computed, watchEffect } from "vue";
-import { fakeGetRoms } from "../../../Stearch.fake-api";
+import { FAKE_SOURCE } from "../../../Stearch.fake-api";
 import { LOADED_STEARCH_STATE } from "../../../store/fixtures";
 import stearchStore from "../../../store/stearch.store";
 import ResultsContainer from "../results.container.vue";
@@ -31,7 +31,7 @@ const meta: Meta<Args> = {
     components: { ResultsContainer },
     setup() {
       const store = stearchStore();
-      store.connect(fakeGetRoms);
+      store.connect(FAKE_SOURCE);
       watchEffect(() => {
         store.state = {
           ...LOADED_STEARCH_STATE,

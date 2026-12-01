@@ -52,6 +52,7 @@ export interface RangeFieldPreview extends FieldBase {
 
 export interface PlatformFieldPreview extends FieldBase {
   kind: "platform";
+  logic: readonly LogicPreview[];
 }
 
 /** One field, ready to show on any surface. */

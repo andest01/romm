@@ -12,9 +12,9 @@ const meta: Meta<typeof BarPure> = {
   tags: ["!autodocs"],
   component: BarPure,
   parameters: { layout: "fullscreen" },
-  argTypes: { title: { control: "text" }, verbs: { control: "object" } },
+  argTypes: { heading: { control: "text" }, verbs: { control: "object" } },
   args: {
-    title: "Filters",
+    heading: "Filters",
     verbs: [{ id: "close", label: "Close", actions: CLOSE_ACTIONS }],
     onPress: fn(),
   },

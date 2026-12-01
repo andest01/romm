@@ -17,7 +17,7 @@ const mountRow = (row: ListSlot) =>
     props: { row, verbs: () => null },
     global: {
       stubs: {
-        GameActionBtn: true,
+        GameActionButton: true,
         GameCard: true,
         RCheckbox: true,
         RChip: true,

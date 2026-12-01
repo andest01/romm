@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn } from "@/lib";
+import { RButton } from "@/lib";
 import type { ItemEmits } from "../list/item.props";
 import RailValueView from "../rail/rail-value/rail-value.pure-component.vue";
 import type { SectionProps } from "./section.props";
@@ -15,25 +15,29 @@ defineEmits<ItemEmits>();
       <RailValueView :value="value" />
     </strong>
     <span class="stearch-section-band__count">{{ countLabel }}</span>
-    <RBtn variant="text" size="x-small" @click="$emit('press', selectActions)">
+    <RButton
+      variant="text"
+      size="x-small"
+      @click="$emit('press', selectActions)"
+    >
       {{ selectLabel }}
-    </RBtn>
-    <RBtn
+    </RButton>
+    <RButton
       variant="text"
       size="x-small"
       :disabled="prevActions === null"
       @click="prevActions && $emit('press', prevActions)"
     >
       {{ prevLabel }}
-    </RBtn>
-    <RBtn
+    </RButton>
+    <RButton
       variant="text"
       size="x-small"
       :disabled="nextActions === null"
       @click="nextActions && $emit('press', nextActions)"
     >
       {{ nextLabel }}
-    </RBtn>
+    </RButton>
   </div>
 </template>
 

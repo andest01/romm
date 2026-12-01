@@ -63,7 +63,10 @@ export function queryToCriteria(query: StearchQuery): Record<string, unknown> {
   const [{ param, dir }] = query.sort;
   const out: Record<string, unknown> = { order_by: param, order_dir: dir };
   if (query.searchTerm) out["search_term"] = query.searchTerm;
-  if (query.platformIds.length > 0) out["platform_ids"] = query.platformIds;
+  if (query.platformIds.length > 0) {
+    out["platform_ids"] = query.platformIds;
+    out["platforms_logic"] = query.platformsLogic;
+  }
   if (query.groupByMetaId) out["group_by_meta_id"] = true;
   if (query.hltbMainStoryMin !== null) {
     out["hltb_main_story_min"] = query.hltbMainStoryMin;
@@ -139,6 +142,15 @@ export function criteriaToQuery(
   if (platforms !== undefined && platforms !== null && !isNumbers(platforms)) {
     reject("platform_ids");
   }
+  const platformsLogic = read("platforms_logic");
+  if (
+    platformsLogic !== undefined &&
+    platformsLogic !== null &&
+    platformsLogic !== "any" &&
+    platformsLogic !== "none"
+  ) {
+    reject("platforms_logic");
+  }
   const orderBy = read("order_by");
   if (orderBy !== undefined && !isSortKey(orderBy)) reject("order_by");
   const orderDir = read("order_dir");
@@ -165,6 +177,7 @@ export function criteriaToQuery(
       ...logic,
       searchTerm: typeof term === "string" ? term : null,
       platformIds: isNumbers(platforms) ? platforms : [],
+      platformsLogic: platformsLogic === "none" ? "none" : "any",
       groupByMetaId: criteria["group_by_meta_id"] === true,
       hltbMainStoryMin,
       hltbMainStoryMax,

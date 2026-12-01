@@ -30,16 +30,14 @@ export default {
         const type = checker.getTypeAtLocation(
           services.esTreeNodeToTSNodeMap.get(typeNode),
         );
-        const found = checker.getPropertiesOfType(type).filter((property) => {
-          const declaration = property.declarations?.[0];
-          const annotation =
-            declaration && "type" in declaration ? declaration.type : null;
-          return Boolean(
-            annotation &&
-            typeof annotation === "object" &&
-            "getText" in annotation &&
-            PART.test(annotation.getText()),
-          );
+        /** @type {import("typescript").Symbol[]} */
+        const properties = checker.getPropertiesOfType(type);
+        const found = properties.filter((property) => {
+          const declaration =
+            /** @type {import("typescript").PropertySignature | undefined} */ (
+              property.declarations?.[0]
+            );
+          return PART.test(declaration?.type?.getText() ?? "");
         }).length;
         if (found < MIN_PARTS) {
           context.report({

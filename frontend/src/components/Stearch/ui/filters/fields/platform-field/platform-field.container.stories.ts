@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import { watchEffect } from "vue";
+import { computed, watchEffect } from "vue";
 import storePlatforms from "@/stores/platforms";
 import { platformFixture } from "@/utils/platform.fixtures";
 import type { ContainerStoryArgs } from "../../../../Stearch.story-helpers";
 import { LOADED_STEARCH_STATE as loaded } from "../../../../store/fixtures";
 import stearchStore from "../../../../store/stearch.store";
+import { selectFieldPreviews } from "../../filters-fields.selectors";
 import PlatformField from "./platform-field.container.vue";
 
 const PLATFORMS = [
@@ -26,8 +27,16 @@ const meta: Meta<ContainerStoryArgs> = {
       watchEffect(() => {
         store.state = args.state;
       });
+      const field = computed(() =>
+        selectFieldPreviews(store.state).find(
+          ({ kind }) => kind === "platform",
+        ),
+      );
+      return { field };
     },
-    template: `<div style="width: 320px"><PlatformField label="Platforms" /></div>`,
+    template: `<div v-if="field?.kind === 'platform'" style="width: 320px">
+      <PlatformField label="Platforms" :logic="field.logic" />
+    </div>`,
   }),
 };
 

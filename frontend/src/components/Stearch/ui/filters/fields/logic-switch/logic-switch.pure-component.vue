@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn } from "@/lib";
+import { RButton } from "@/lib";
 import type { StearchAction } from "../../../../store/stearch.actions";
 import type { LogicPreview } from "../../filters-fields.props";
 
@@ -10,7 +10,7 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
 
 <template>
   <div class="stearch-logic">
-    <RBtn
+    <RButton
       v-for="option in options"
       :key="option.id"
       :variant="option.isActive ? 'outlined' : 'text'"
@@ -18,7 +18,7 @@ defineEmits<{ press: [actions: readonly StearchAction[]] }>();
       @click="$emit('press', option.actions)"
     >
       {{ option.label }}
-    </RBtn>
+    </RButton>
   </div>
 </template>
 

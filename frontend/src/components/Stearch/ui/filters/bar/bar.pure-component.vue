@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RBtn } from "@/lib";
+import { RButton } from "@/lib";
 import { FILTERS_HEADING_ID } from "../../../Stearch.pure-layout-props";
 import type { ItemEmits } from "../../results/list/item.props";
 import type { BarProps } from "../filters.props";
@@ -11,17 +11,17 @@ defineEmits<ItemEmits>();
 
 <template>
   <div class="stearch-bar">
-    <h2 v-if="title" :id="FILTERS_HEADING_ID" class="stearch-bar__title">
-      {{ title }}
+    <h2 v-if="heading" :id="FILTERS_HEADING_ID" class="stearch-bar__title">
+      {{ heading }}
     </h2>
-    <RBtn
+    <RButton
       v-for="verb in verbs"
       :key="verb.id"
       variant="text"
       @click="$emit('press', verb.actions)"
     >
       {{ verb.label }}
-    </RBtn>
+    </RButton>
   </div>
 </template>
 

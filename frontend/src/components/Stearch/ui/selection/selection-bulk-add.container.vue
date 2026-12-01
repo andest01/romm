@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, shallowRef } from "vue";
-import { RBtn, RMenu, RMenuItem } from "@/lib";
+import { RButton, RMenu, RMenuItem } from "@/lib";
 import collectionApi from "@/services/api/collection";
 import { selectSelectedIds } from "../../store/stearch.selectors";
 import stearchStore from "../../store/stearch.store";
@@ -40,7 +40,7 @@ async function add(id: number, name: string): Promise<void> {
 <template>
   <RMenu location="top start">
     <template #activator="{ props: activatorProps }">
-      <RBtn v-bind="activatorProps" variant="text">{{ LABEL }}</RBtn>
+      <RButton v-bind="activatorProps" variant="text">{{ LABEL }}</RButton>
     </template>
     <RMenuItem
       v-for="collection in collections"

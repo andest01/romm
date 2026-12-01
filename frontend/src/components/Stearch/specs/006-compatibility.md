@@ -14,7 +14,7 @@ We don't want to own new code for views the app already has, and we don't need t
 | Content         | Layout `content`                                  | One line, for example `GalleryShell`                                       |
 | List items      | `LIST_ITEMS`, leashed by `ItemPart`               | One entry in `list.items.ts`                                               |
 | Table rows      | `item` on `TablePure`                             | One line in `table.container.vue`                                          |
-| Data source     | `store.connect(source)`, typed by `StearchSource` | The app connects `romApi.getRoms`; container stories connect `fakeGetRoms` |
+| Data source     | `store.connect(source)`, typed by `StearchSource` | The app connects `romApi`; container stories connect `FAKE_SOURCE`         |
 | Verbs           | `verbs` on `ItemProps`                            | One line in the list and table containers                                  |
 | Selectors       | `createSelector`                                  | One import, for `reselect`                                                 |
 | Selection       | `runEffect` in the store                          | One effect mirrors `selection/*` to `gallerySelection`                     |

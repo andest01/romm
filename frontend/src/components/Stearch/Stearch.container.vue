@@ -40,7 +40,7 @@ watch(
   { immediate: true },
 );
 /* eslint-enable no-restricted-syntax */
-store.connect(romApi.getRoms);
+store.connect(romApi);
 onMounted(store.start);
 </script>
 

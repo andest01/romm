@@ -6,7 +6,7 @@
 import { useElementSize, useEventListener } from "@vueuse/core";
 import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { isPadEvent, PAD_BUTTON } from "@/composables/useGamepad";
-import { RBtn } from "@/lib";
+import { RButton } from "@/lib";
 import { focusFromInput } from "@/utils/autofocus";
 import {
   type AxisGeometry,
@@ -532,7 +532,7 @@ const feelAsCode = computed(() => JSON.stringify(feel.value, null, 2));
             actionTypes(command.actions(active))
           }}</span>
           <div class="grid-2d__targets">
-            <RBtn
+            <RButton
               v-for="target in targets"
               :key="target.label"
               variant="outlined"
@@ -542,7 +542,7 @@ const feelAsCode = computed(() => JSON.stringify(feel.value, null, 2));
               @click="runCommand(command, target.cell)"
             >
               {{ target.label }}
-            </RBtn>
+            </RButton>
           </div>
         </div>
       </div>

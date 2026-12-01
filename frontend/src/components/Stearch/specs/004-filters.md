@@ -10,7 +10,7 @@ Pills and panel are two views of one state, with no sync code.
 | ID  | Requirement                                                              | Proof                                         |
 | --- | ------------------------------------------------------------------------ | --------------------------------------------- |
 | F1  | `query.filters` is the only filter state, keyed by `GetRomsParams` names | `Stearch.state-props.ts`                      |
-| F2  | Options come from the API's `filter_values`                              | `selectFilterGroups`                          |
+| F2  | Options come from `GET /roms/filter-values`, once the filters are shown  | `stearch.store.test.ts`                       |
 | F3  | The panel shows every option as a checkbox                               | `CheckingHandsActionsBack` story              |
 | F4  | Chosen values become pills in a row that doesn't exist when empty        | `header.selectors.test.ts`, `WithPills` story |
 | F5  | `+ Add a filter` offers values not yet chosen                            | `header.selectors.test.ts`                    |

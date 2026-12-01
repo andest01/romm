@@ -18,7 +18,11 @@ const fields = computed(() => selectFieldPreviews(store.state));
 
 <template>
   <template v-for="field in fields" :key="field.id">
-    <PlatformField v-if="field.kind === 'platform'" :label="field.label" />
+    <PlatformField
+      v-if="field.kind === 'platform'"
+      :label="field.label"
+      :logic="field.logic"
+    />
     <FieldSection
       v-else
       :field="field"

@@ -21,14 +21,14 @@ const CLOSE_VERB: BarVerb = {
 };
 
 export const FILTERS_HEADER_PROPS: BarProps = {
-  title: TITLE,
+  heading: TITLE,
   verbs: [CLOSE_VERB],
 };
 
 export const selectFiltersFooterProps = createSelector(
   [selectClearActions, selectGroupByMetaId],
   (actions, groupByMetaId): BarProps => ({
-    title: null,
+    heading: null,
     verbs: [
       {
         id: "versions",
