@@ -36,6 +36,7 @@ export const PAGES: Record<RouteName, PageDef> = {
   [ROUTES.PLATFORM]: { open: gotoFirstPlatform },
   [ROUTES.COLLECTIONS_INDEX]: { open: "/collections" },
   [ROUTES.SEARCH]: { open: "/search" },
+  [ROUTES.STEARCH]: { open: "/stearch" },
   [ROUTES.MUSIC]: { open: "/music" },
   [ROUTES.ROM]: { open: clickThroughToFirstRom },
   [ROUTES.SCAN]: { open: "/scan" },
