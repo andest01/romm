@@ -27,6 +27,33 @@ async function mountAt(path: string) {
   return router;
 }
 
+describe("useGalleryFilterUrl release year", () => {
+  it("reads the year range from the URL", async () => {
+    await mountAt("/search?yearMin=1997&yearMax=2003");
+
+    expect(storeGalleryFilter().selectedReleaseYearMin).toBe(1997);
+    expect(storeGalleryFilter().selectedReleaseYearMax).toBe(2003);
+  });
+
+  it("ignores a year the API would reject", async () => {
+    await mountAt("/search?yearMin=0&yearMax=10000");
+
+    expect(storeGalleryFilter().selectedReleaseYearMin).toBeNull();
+    expect(storeGalleryFilter().selectedReleaseYearMax).toBeNull();
+  });
+
+  it("writes the range back to the URL", async () => {
+    const router = await mountAt("/search");
+
+    storeGalleryFilter().setSelectedFilterReleaseYears(1997, null);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await flushPromises();
+
+    expect(router.currentRoute.value.query.yearMin).toBe("1997");
+    expect(router.currentRoute.value.query).not.toHaveProperty("yearMax");
+  });
+});
+
 describe("useGalleryFilterUrl platforms logic", () => {
   it("reads an exclusion from the URL", async () => {
     await mountAt("/search?platforms=3&platformsLogic=none");

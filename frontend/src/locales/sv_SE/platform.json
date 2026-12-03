@@ -89,6 +89,7 @@
   "random-rom-empty": "Det finns inga ROM-filer på den här plattformen",
   "random-rom-error": "Kunde inte välja en slumpmässig ROM-fil",
   "region": "Region",
+  "release-year": "Utgivningsår",
   "removing-firmware": "Tar bort {n} firmwarefil från RomM | Tar bort {n} firmwarefiler från RomM",
   "reset-filters": "Återställ filter",
   "rom-count": "{n} ROM-fil | {n} ROM-filer",
@@ -132,5 +133,8 @@
   "update-platform-failed": "Kunde inte uppdatera plattformen: {error}",
   "updated": "Plattformen uppdaterades",
   "upload-firmware": "Ladda upp firmware",
-  "upload-roms": "Ladda upp ROM-filer"
+  "upload-roms": "Ladda upp ROM-filer",
+  "year-from": "Från år",
+  "year-hides-unknown": "Spel utan utgivningsdatum döljs när ett årsintervall är valt.",
+  "year-to": "Till år"
 }

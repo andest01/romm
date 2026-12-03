@@ -13,6 +13,7 @@
 //     companies / age-ratings / regions / languages / tags /
 //     player-counts / metadata-providers / statuses): each paired with
 //     an AND/OR/NONE logic toggle.
+//   • Release year: an open-ended range of four-digit years.
 //   • Game length: an open-ended HowLongToBeat main-story range in hours.
 //   • Reset button at the bottom.
 //
@@ -25,7 +26,7 @@
 // `showPlatformsFilter`.
 import type { Emitter } from "mitt";
 import { storeToRefs } from "pinia";
-import { computed, inject } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import PlatformSelect from "@/components/shared/PlatformSelect.vue";
 import {
@@ -122,6 +123,8 @@ const {
   statusesLogic,
   selectedLengthMinHours,
   selectedLengthMaxHours,
+  selectedReleaseYearMin,
+  selectedReleaseYearMax,
 } = storeToRefs(filter);
 const { allPlatforms } = storeToRefs(platformsStore);
 
@@ -464,7 +467,7 @@ const selectedPlatformIds = computed({
 
 // ── Game length (HowLongToBeat main story) ─────────────────────
 // Typed in hours; the API layer converts to the seconds the backend stores.
-function lengthBoundInput(value: number | null): string {
+function boundInput(value: number | null): string {
   return value === null ? "" : String(value);
 }
 
@@ -495,6 +498,50 @@ const hasLengthFilter = computed(
     selectedLengthMaxHours.value !== null,
 );
 
+// ── Release year ───────────────────────────────────────────────
+// The field keeps its own text so a half-typed year is not wiped; only a
+// whole year in the API's range reaches the store.
+function parseYearBound(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) return null;
+  return Number(trimmed);
+}
+
+const yearMinText = ref(boundInput(selectedReleaseYearMin.value));
+const yearMaxText = ref(boundInput(selectedReleaseYearMax.value));
+
+// The store also changes from the URL and from reset.
+watch(selectedReleaseYearMin, (value) => {
+  if (parseYearBound(yearMinText.value) !== value)
+    yearMinText.value = boundInput(value);
+});
+watch(selectedReleaseYearMax, (value) => {
+  if (parseYearBound(yearMaxText.value) !== value)
+    yearMaxText.value = boundInput(value);
+});
+
+function setYearMin(raw: string) {
+  yearMinText.value = raw;
+  filter.setSelectedFilterReleaseYears(
+    parseYearBound(raw),
+    selectedReleaseYearMax.value,
+  );
+}
+
+function setYearMax(raw: string) {
+  yearMaxText.value = raw;
+  filter.setSelectedFilterReleaseYears(
+    selectedReleaseYearMin.value,
+    parseYearBound(raw),
+  );
+}
+
+const hasYearFilter = computed(
+  () =>
+    selectedReleaseYearMin.value !== null ||
+    selectedReleaseYearMax.value !== null,
+);
+
 // ── Active-filter count (footer badge) ────────────────────────
 const activeCount = computed(() => {
   let n = 0;
@@ -502,6 +549,7 @@ const activeCount = computed(() => {
   if (selectedPlatforms.value.length > 0) n += 1;
   for (const s of multiSections.value) if (s.selected.value.length > 0) n += 1;
   if (hasLengthFilter.value) n += 1;
+  if (hasYearFilter.value) n += 1;
   return n;
 });
 
@@ -518,6 +566,7 @@ function resetAll() {
     s.setLogic("any");
   }
   filter.setSelectedFilterLengthHours(null, null);
+  filter.setSelectedFilterReleaseYears(null, null);
 }
 
 // Hand off to CreateSmartCollectionDialog: closing the drawer first
@@ -650,14 +699,52 @@ function saveAsSmartCollection() {
       </div>
     </section>
 
+    <!-- ── Release year ────────────────────────────────────── -->
+    <section class="r-fd__section">
+      <h3 class="r-fd__heading">
+        {{ t("platform.release-year") }}
+      </h3>
+      <div class="r-fd__range-row">
+        <RTextField
+          :model-value="yearMinText"
+          type="number"
+          hide-details
+          prefix-label="stacked"
+          :placeholder="t('platform.length-any')"
+          @update:model-value="setYearMin"
+        >
+          <template #prefix-label>
+            <RIcon icon="mdi-calendar-outline" size="14" />
+            {{ t("platform.year-from") }}
+          </template>
+        </RTextField>
+        <RTextField
+          :model-value="yearMaxText"
+          type="number"
+          hide-details
+          prefix-label="stacked"
+          :placeholder="t('platform.length-any')"
+          @update:model-value="setYearMax"
+        >
+          <template #prefix-label>
+            <RIcon icon="mdi-calendar-outline" size="14" />
+            {{ t("platform.year-to") }}
+          </template>
+        </RTextField>
+      </div>
+      <p v-if="hasYearFilter" class="r-fd__range-note">
+        {{ t("platform.year-hides-unknown") }}
+      </p>
+    </section>
+
     <!-- ── Game length ─────────────────────────────────────── -->
     <section class="r-fd__section">
       <h3 class="r-fd__heading">
         {{ t("platform.game-length") }}
       </h3>
-      <div class="r-fd__length-row">
+      <div class="r-fd__range-row">
         <RTextField
-          :model-value="lengthBoundInput(selectedLengthMinHours)"
+          :model-value="boundInput(selectedLengthMinHours)"
           type="number"
           hide-details
           prefix-label="stacked"
@@ -670,7 +757,7 @@ function saveAsSmartCollection() {
           </template>
         </RTextField>
         <RTextField
-          :model-value="lengthBoundInput(selectedLengthMaxHours)"
+          :model-value="boundInput(selectedLengthMaxHours)"
           type="number"
           hide-details
           prefix-label="stacked"
@@ -683,7 +770,7 @@ function saveAsSmartCollection() {
           </template>
         </RTextField>
       </div>
-      <p v-if="hasLengthFilter" class="r-fd__length-note">
+      <p v-if="hasLengthFilter" class="r-fd__range-note">
         {{ t("platform.length-hides-unknown") }}
       </p>
     </section>
@@ -788,14 +875,14 @@ function saveAsSmartCollection() {
 .r-fd__multi-select {
   min-width: 0;
 }
-/* ── Game length ─────────────────────────────────────────────── */
-.r-fd__length-row {
+/* ── Release year and game length ────────────────────────────── */
+.r-fd__range-row {
   display: grid;
   /* `minmax(0, …)`: a number input's intrinsic width would floor a bare `1fr`. */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.r-fd__length-note {
+.r-fd__range-note {
   margin: 0;
   padding: 0 2px;
   font-size: 11px;

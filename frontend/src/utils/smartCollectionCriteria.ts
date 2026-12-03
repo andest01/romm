@@ -71,6 +71,9 @@ export interface SmartFilterCriteria {
   /** HowLongToBeat main-story bounds in seconds, the unit `filter_roms` takes. */
   hltb_main_story_min?: number;
   hltb_main_story_max?: number;
+  /** Release-year bounds, inclusive. */
+  release_year_min?: number;
+  release_year_max?: number;
 }
 
 // Subset of `storeGalleryFilter`'s state shape that we read from.
@@ -119,6 +122,8 @@ export interface GalleryFilterSnapshot {
   statusesLogic: FilterLogic;
   selectedLengthMinHours: number | null;
   selectedLengthMaxHours: number | null;
+  selectedReleaseYearMin: number | null;
+  selectedReleaseYearMax: number | null;
 }
 
 /**
@@ -240,6 +245,10 @@ export function buildSmartFilterCriteria(
   if (lengthMin !== null) out.hltb_main_story_min = lengthMin;
   const lengthMax = playtimeHoursToSeconds(snap.selectedLengthMaxHours);
   if (lengthMax !== null) out.hltb_main_story_max = lengthMax;
+  if (snap.selectedReleaseYearMin !== null)
+    out.release_year_min = snap.selectedReleaseYearMin;
+  if (snap.selectedReleaseYearMax !== null)
+    out.release_year_max = snap.selectedReleaseYearMax;
 
   return out;
 }
@@ -275,7 +284,8 @@ type FieldKind =
   | "collection"
   | "virtual-collection"
   | "smart-collection"
-  | "playtime";
+  | "playtime"
+  | "year";
 interface FieldSpec {
   storage: keyof SmartFilterCriteria;
   logicStorage?: keyof SmartFilterCriteria;
@@ -542,6 +552,20 @@ const FIELDS: FieldSpec[] = [
     defaultLabel: "Length at most",
     kind: "playtime",
   },
+  {
+    storage: "release_year_min",
+    icon: "mdi-calendar-outline",
+    labelKey: "platform.year-from",
+    defaultLabel: "From year",
+    kind: "year",
+  },
+  {
+    storage: "release_year_max",
+    icon: "mdi-calendar-outline",
+    labelKey: "platform.year-to",
+    defaultLabel: "To year",
+    kind: "year",
+  },
 ];
 
 export interface SummaryLookups {
@@ -637,6 +661,15 @@ export function summarizeSmartFilterCriteria(
           icon: f.icon,
           label,
           values: [formatPlaytimeBound(raw, locale)],
+        });
+      }
+    } else if (f.kind === "year") {
+      if (typeof raw === "number") {
+        out.push({
+          key: f.storage,
+          icon: f.icon,
+          label,
+          values: [String(raw)],
         });
       }
     } else if (f.kind === "list") {

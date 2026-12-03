@@ -89,6 +89,7 @@
   "random-rom-empty": "Nincs ROM ezen a platformon",
   "random-rom-error": "Nem sikerült véletlenszerű ROM-ot választani",
   "region": "Régió",
+  "release-year": "Megjelenés éve",
   "removing-firmware": "Eltávolítottál {n} firmware fájlt a RomM-ból | Eltávolítottál {n} firmware fájlokat a RomM-ból",
   "reset-filters": "Szűrők visszaállítása",
   "rom-count": "{n} ROM | {n} ROM",
@@ -132,5 +133,8 @@
   "update-platform-failed": "A platform frissítése sikertelen: {error}",
   "updated": "Platform frissítve",
   "upload-firmware": "Firmware feltöltése",
-  "upload-roms": "ROM-ok Feltöltése"
+  "upload-roms": "ROM-ok Feltöltése",
+  "year-from": "Ettől az évtől",
+  "year-hides-unknown": "A megjelenési dátum nélküli játékok rejtve maradnak, amíg évtartomány van beállítva.",
+  "year-to": "Eddig az évig"
 }

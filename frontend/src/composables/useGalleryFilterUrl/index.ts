@@ -36,6 +36,7 @@
 //   ?metadataProviders=…&metadataProvidersLogic=…
 //   ?tags=…&tagsLogic=…
 //   ?lengthMin=…&lengthMax=…   (HowLongToBeat main story, in hours)
+//   ?yearMin=…&yearMax=…       (release year, inclusive)
 //
 // Direction notes:
 //   * URL → store fires on every `route.query` change (browser back /
@@ -100,6 +101,12 @@ function qHours(v: QueryValue): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+// The year range the API accepts; anything else would come back as a 422.
+function qYear(v: QueryValue): number | null {
+  const n = qHours(v);
+  return n !== null && Number.isInteger(n) && n >= 1 && n <= 9999 ? n : null;
+}
+
 function eqStrArr(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
@@ -142,6 +149,8 @@ export function useGalleryFilterUrl() {
     selectedStatuses,
     selectedLengthMinHours,
     selectedLengthMaxHours,
+    selectedReleaseYearMin,
+    selectedReleaseYearMax,
     genresLogic,
     franchisesLogic,
     collectionsLogic,
@@ -209,6 +218,8 @@ export function useGalleryFilterUrl() {
       statusesLogic: qLogic(q.statusesLogic),
       lengthMin: qHours(q.lengthMin),
       lengthMax: qHours(q.lengthMax),
+      yearMin: qYear(q.yearMin),
+      yearMax: qYear(q.yearMax),
     };
 
     if (url.search !== searchTerm.value) searchTerm.value = url.search;
@@ -335,6 +346,13 @@ export function useGalleryFilterUrl() {
       url.lengthMax !== selectedLengthMaxHours.value
     ) {
       filter.setSelectedFilterLengthHours(url.lengthMin, url.lengthMax);
+    }
+
+    if (
+      url.yearMin !== selectedReleaseYearMin.value ||
+      url.yearMax !== selectedReleaseYearMax.value
+    ) {
+      filter.setSelectedFilterReleaseYears(url.yearMin, url.yearMax);
     }
   }
 
@@ -476,6 +494,18 @@ export function useGalleryFilterUrl() {
         ? null
         : String(selectedLengthMaxHours.value),
     );
+    setOrDelete(
+      "yearMin",
+      selectedReleaseYearMin.value === null
+        ? null
+        : String(selectedReleaseYearMin.value),
+    );
+    setOrDelete(
+      "yearMax",
+      selectedReleaseYearMax.value === null
+        ? null
+        : String(selectedReleaseYearMax.value),
+    );
 
     // Only changed keys are written, so a write held back by a same-page
     // navigation can't restore values that navigation replaced.
@@ -535,6 +565,8 @@ export function useGalleryFilterUrl() {
       statusesLogic,
       selectedLengthMinHours,
       selectedLengthMaxHours,
+      selectedReleaseYearMin,
+      selectedReleaseYearMax,
     ],
     () => pushDebounced(),
     { deep: true },

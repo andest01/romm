@@ -89,6 +89,7 @@
   "random-rom-empty": "Няма ROM в тази платформа",
   "random-rom-error": "Неуспешно избиране на случаен ROM",
   "region": "Регион",
+  "release-year": "Година на издаване",
   "removing-firmware": "Премахване на {n} фърмуер файл от RomM | Премахване на {n} фърмуер файла от RomM",
   "reset-filters": "Нулирай филтрите",
   "rom-count": "{n} ROM | {n} ROM-а",
@@ -132,5 +133,8 @@
   "update-platform-failed": "Неуспешно обновяване на платформата: {error}",
   "updated": "Платформата е обновена",
   "upload-firmware": "Качи фърмуер",
-  "upload-roms": "Качи ROM-ове"
+  "upload-roms": "Качи ROM-ове",
+  "year-from": "От година",
+  "year-hides-unknown": "Игрите без дата на издаване се скриват, докато е зададен диапазон на годините.",
+  "year-to": "До година"
 }

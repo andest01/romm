@@ -89,6 +89,7 @@
   "random-rom-empty": "このプラットフォームにROMがありません",
   "random-rom-error": "ランダムなROMを選択できませんでした",
   "region": "地域",
+  "release-year": "リリース年",
   "removing-firmware": "{n} 個のファームウェアをRomMから削除中",
   "reset-filters": "フィルタをリセット",
   "rom-count": "{n}件のROM | {n}件のROM",
@@ -132,5 +133,8 @@
   "update-platform-failed": "プラットフォームを更新できませんでした: {error}",
   "updated": "プラットフォームを更新しました",
   "upload-firmware": "ファームウェアをアップロード",
-  "upload-roms": "Romをアップロード"
+  "upload-roms": "Romをアップロード",
+  "year-from": "開始年",
+  "year-hides-unknown": "リリース年の範囲を指定している間、リリース日がないゲームは表示されません。",
+  "year-to": "終了年"
 }

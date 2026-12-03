@@ -89,6 +89,7 @@
   "random-rom-empty": "Niciun ROM pe această platformă",
   "random-rom-error": "Nu s-a putut alege un ROM aleatoriu",
   "region": "Regiune",
+  "release-year": "Anul lansării",
   "removing-firmware": "Eliminarea a {n} firmware din RomM | Eliminarea a {n} firmware-uri din RomM",
   "reset-filters": "Resetează filtrele",
   "rom-count": "{n} ROM | {n} ROM-uri",
@@ -132,5 +133,8 @@
   "update-platform-failed": "Actualizarea platformei a eșuat: {error}",
   "updated": "Platformă actualizată",
   "upload-firmware": "Încarcă firmware",
-  "upload-roms": "Încărcare ROM-uri"
+  "upload-roms": "Încărcare ROM-uri",
+  "year-from": "Din anul",
+  "year-hides-unknown": "Jocurile fără dată de lansare sunt ascunse cât timp este setat un interval de ani.",
+  "year-to": "Până în anul"
 }

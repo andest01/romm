@@ -57,6 +57,8 @@ function emptySnapshot(): GalleryFilterSnapshot {
     statusesLogic: "any",
     selectedLengthMinHours: null,
     selectedLengthMaxHours: null,
+    selectedReleaseYearMin: null,
+    selectedReleaseYearMax: null,
   };
 }
 
@@ -283,6 +285,38 @@ describe("buildSmartFilterCriteria — negative tri-state filters", () => {
     const row = rows.find((r) => r.key === "matched");
     expect(row).toBeDefined();
     expect(row?.label).toBe("Unmatched");
+  });
+});
+
+describe("buildSmartFilterCriteria — release year", () => {
+  it("stores the year bounds as they are", () => {
+    const out = buildSmartFilterCriteria({
+      ...emptySnapshot(),
+      selectedReleaseYearMin: 1997,
+      selectedReleaseYearMax: 2003,
+    });
+
+    expect(out.release_year_min).toBe(1997);
+    expect(out.release_year_max).toBe(2003);
+  });
+
+  it("leaves an open end out of the criteria", () => {
+    const out = buildSmartFilterCriteria({
+      ...emptySnapshot(),
+      selectedReleaseYearMax: 2003,
+    });
+
+    expect(out).not.toHaveProperty("release_year_min");
+    expect(out.release_year_max).toBe(2003);
+  });
+
+  it("summarizes the bounds as years", () => {
+    const summary = summarizeSmartFilterCriteria(
+      { release_year_min: 1997, release_year_max: 2003 },
+      tStub,
+    );
+
+    expect(summary.map((row) => row.values?.[0])).toEqual(["1997", "2003"]);
   });
 });
 

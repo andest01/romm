@@ -89,6 +89,7 @@
   "random-rom-empty": "На цій платформі немає ROM",
   "random-rom-error": "Не вдалося обрати випадковий ROM",
   "region": "Регіон",
+  "release-year": "Рік випуску",
   "removing-firmware": "Вилучення {n} файлу прошивки з RomM | Вилучення {n} файлів прошивок з RomM | Вилучення {n} файлів прошивок з RomM",
   "reset-filters": "Скинути фільтри",
   "rom-count": "{n} ROM",
@@ -132,5 +133,8 @@
   "update-platform-failed": "Не вдалося оновити платформу: {error}",
   "updated": "Платформу оновлено",
   "upload-firmware": "Вивантажити прошивки",
-  "upload-roms": "Вивантажити ROM"
+  "upload-roms": "Вивантажити ROM",
+  "year-from": "З року",
+  "year-hides-unknown": "Якщо задано діапазон років, ігри без дати випуску не показуються.",
+  "year-to": "До року"
 }

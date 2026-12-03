@@ -89,6 +89,7 @@
   "random-rom-empty": "Nessuna ROM in questa piattaforma",
   "random-rom-error": "Impossibile scegliere una ROM casuale",
   "region": "Regione",
+  "release-year": "Anno di uscita",
   "removing-firmware": "Rimozione di {n} firmware da RomM | Rimozione di {n} firmware da RomM",
   "reset-filters": "Resetta filtri",
   "rom-count": "{n} ROM | {n} ROM",
@@ -132,5 +133,8 @@
   "update-platform-failed": "Impossibile aggiornare la piattaforma: {error}",
   "updated": "Piattaforma aggiornata",
   "upload-firmware": "Carica firmware",
-  "upload-roms": "Carica Rom"
+  "upload-roms": "Carica Rom",
+  "year-from": "Dall'anno",
+  "year-hides-unknown": "I giochi senza data di uscita vengono nascosti finché è impostato un intervallo di anni.",
+  "year-to": "All'anno"
 }

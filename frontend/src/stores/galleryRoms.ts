@@ -607,6 +607,8 @@ export default defineStore("v2GalleryRoms", {
         hltbMainStoryMax: playtimeHoursToSeconds(
           galleryFilter.selectedLengthMaxHours,
         ),
+        releaseYearMin: galleryFilter.selectedReleaseYearMin,
+        releaseYearMax: galleryFilter.selectedReleaseYearMax,
       };
     },
 
