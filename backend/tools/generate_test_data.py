@@ -1202,6 +1202,7 @@ def _seed(args: argparse.Namespace, image_pool: ProcessPoolExecutor | None) -> i
     # Images are planned inline (their paths go into the rows) and drawn per batch.
     drawing: Iterator[None] = iter(())
     for batch_start in range(0, args.roms, args.batch_size):
+        batch_t0 = time.time()
         batch_end = min(batch_start + args.batch_size, args.roms)
         image_jobs: list[RomImageJob] = []
         rom_rows, file_rows, ru_rows = [], [], []
@@ -1657,8 +1658,14 @@ def _seed(args: argparse.Namespace, image_pool: ProcessPoolExecutor | None) -> i
         counts["device_save_sync"] += len(dss_rows)
 
         done = batch_end
-        rate = done / max(time.time() - t0, 1e-6)
-        print(f"  roms {done:,}/{args.roms:,}  ({rate:,.0f}/s)", flush=True)
+        tick = time.time()
+        # The average hides a late slowdown; the batch rate shows it.
+        batch_rate = (batch_end - batch_start) / max(tick - batch_t0, 1e-6)
+        rate = done / max(tick - t0, 1e-6)
+        print(
+            f"  roms {done:,}/{args.roms:,}  {batch_rate:,.0f}/s (avg {rate:,.0f}/s)",
+            flush=True,
+        )
 
     rom_id_last = ids.take("roms") - 1  # next free id - 1 == last assigned
     all_rom_ids = range(rom_id_base, rom_id_last + 1)
