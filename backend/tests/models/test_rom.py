@@ -15,7 +15,6 @@ from models.rom import (
     RomFile,
     compute_full_path_hash,
     compute_search_titles,
-    fold_search_title,
     rom_id_from_resource_url,
     steam_achievement_icon_path,
 )
@@ -389,16 +388,16 @@ def test_search_titles_fold_the_name_then_each_alias():
 
 def test_search_titles_put_the_filename_after_the_name():
     titles = compute_search_titles(
-        "Final Fantasy VII",
-        {"igdb_metadata": {"alternative_names": ["FF7"]}},
-        fs_name="Final_Fantasy_VII (USA).zip",
+        "Star Saga VII",
+        {"igdb_metadata": {"alternative_names": ["SS7"]}},
+        fs_name="Star_Saga_VII (USA).zip",
     )
 
-    assert titles == "\x1ffinal fantasy vii\x1ffinal_fantasy_vii (usa).zip\x1fff7\x1f"
+    assert titles == "\x1fstar saga vii\x1fstar_saga_vii (usa).zip\x1fss7\x1f"
 
 
 def test_search_titles_skip_a_filename_equal_to_the_name():
-    assert compute_search_titles("Tetris", {}, fs_name="TETRIS") == "\x1ftetris\x1f"
+    assert compute_search_titles("Nova", {}, fs_name="NOVA") == "\x1fnova\x1f"
 
 
 def test_search_titles_skip_a_hand_edited_blob_that_is_not_an_object():
@@ -426,7 +425,7 @@ def test_search_titles_drop_aliases_past_the_length_cap():
 
 def test_search_titles_cut_a_name_that_folds_past_the_cap():
     # Each Hangul syllable folds to 2 or 3 jamo.
-    titles = compute_search_titles("젤" * 300, {}, fs_name="zelda.zip")
+    titles = compute_search_titles("별" * 300, {}, fs_name="nova.zip")
 
     assert len(titles) == SEARCH_TITLES_MAX_LENGTH
     assert titles.startswith("\x1f") and titles.endswith("\x1f")
@@ -435,41 +434,23 @@ def test_search_titles_cut_a_name_that_folds_past_the_cap():
 def test_search_titles_keep_the_end_of_a_filename_cut_to_the_room_left():
     name = "n" * (SEARCH_TITLES_MAX_LENGTH - 15)
 
-    titles = compute_search_titles(name, {}, fs_name="Final Fantasy VII (Rev 1).zip")
+    titles = compute_search_titles(name, {}, fs_name="Star Saga VII (Rev 1).zip")
 
     assert len(titles) == SEARCH_TITLES_MAX_LENGTH
     assert titles == f"\x1f{name}\x1f (rev 1).zip\x1f"
 
 
-@pytest.mark.parametrize(
-    ("title", "folded"),
-    [
-        ("バス", "バス"),
-        ("パズル", "パズル"),
-        ("ﾊﾞｽ", "バス"),
-        ("ぽけっと", "ポケット"),
-        ("Straße Pokémon", "straße pokemon"),
-    ],
-)
-def test_fold_search_title_keeps_what_makes_a_letter(title: str, folded: str):
-    assert fold_search_title(title) == folded
-
-
-def test_fold_search_title_tells_voiced_kana_apart():
-    assert len({fold_search_title(kana) for kana in ("ハス", "バス", "パス")}) == 3
-
-
 def test_search_titles_drop_an_alias_with_no_new_word_before_one_with_new_words():
-    words = ["Toy", "Story", "Two", "Buzz", "Lightyear", "Rescue"]
+    words = ["Star", "Saga", "Two", "Nova", "Dawn", "Rescue"]
     repeats = [" ".join(order) for order in itertools.permutations(words)][:30]
 
     titles = compute_search_titles(
         " ".join(words),
-        {"igdb_metadata": {"alternative_names": [*repeats, "トイ・ストーリー2"]}},
+        {"igdb_metadata": {"alternative_names": [*repeats, "スター・サーガ2"]}},
     )
 
     assert len(titles) <= SEARCH_TITLES_MAX_LENGTH
-    assert "\x1fトイ・ストーリー2\x1f" in titles
+    assert "\x1fスター・サーガ2\x1f" in titles
 
 
 def test_search_titles_keep_an_alias_with_no_new_word_when_it_fits():
@@ -577,6 +558,24 @@ def test_alternative_names_keep_one_of_each_title_however_it_is_spaced():
     )
 
     assert rom.alternative_names == ["3D Baseball: The Majors"]
+
+
+def test_alternative_names_list_each_spelling_that_search_folds_together():
+    rom = Rom(
+        name="Rokéto Racer",
+        igdb_metadata={
+            "alternative_names": ["Roketo Racer", "Straße Rally", "Strasse Rally"]
+        },
+        ss_metadata={"alternative_names": ["ろけっと", "ロケット"]},
+    )
+
+    assert rom.alternative_names == [
+        "Roketo Racer",
+        "Straße Rally",
+        "Strasse Rally",
+        "ろけっと",
+        "ロケット",
+    ]
 
 
 def test_alternative_names_take_the_hand_set_titles_over_the_providers():

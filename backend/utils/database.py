@@ -126,7 +126,7 @@ ROMS_SEARCH_TITLES_INDEX_COLUMNS = (
     SEARCH_TITLES_COLUMN,
 )
 ROMS_SEARCH_TITLES_TRGM_INDEX = "idx_roms_search_titles_trgm"
-# The FULLTEXT index 0146 built over the name, filename and titles, and 0164 drops.
+# The FULLTEXT index 0146 built over the name, filename and titles, and 0171 drops.
 ROMS_SEARCH_FULLTEXT_INDEX = "idx_roms_search_fulltext"
 
 # PostgreSQL-only, for RetroArch Cloud Sync's case-insensitive ROM lookup.

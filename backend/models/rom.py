@@ -4,7 +4,6 @@ import enum
 import hashlib
 import re
 import sys
-import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -61,6 +60,7 @@ from utils import valid_youtube_id
 from utils.age_ratings import MIN_AGE_SOURCE_COLUMNS, compute_min_age
 from utils.database import CustomJSON, is_non_blank
 from utils.release_types import RELEASE_TYPE_SOURCE_COLUMNS, compute_release_types
+from utils.title_folding import SEARCH_TITLE_SEPARATOR, alias_key, fold_search_title
 
 # Max length of the precomputed natural-sort key column. It shares the search
 # index's 3072-byte key with `SEARCH_TITLES_MAX_LENGTH`, at 4 bytes a character.
@@ -178,8 +178,6 @@ def compute_full_path_hash(fs_path: str | None, fs_name: str | None) -> str:
     ).hexdigest()
 
 
-# Closes every title in `Rom.search_titles`; a control character no title holds.
-SEARCH_TITLE_SEPARATOR = "\x1f"
 # In characters: room for the longest name and most filenames. See
 # `NAME_SORT_KEY_MAX_LENGTH` for the index key both fit in.
 SEARCH_TITLES_MAX_LENGTH = 600
@@ -195,33 +193,6 @@ SEARCH_TITLES_TYPE = String(length=SEARCH_TITLES_MAX_LENGTH).with_variant(
     "mysql",
     "mariadb",
 )
-
-
-# The kana voicing marks: part of the letter (バ, パ, ハ differ), not an accent.
-KANA_VOICING_MARKS = frozenset("゙゚")
-# Hiragana sits 0x60 code points below the katakana for the same sound.
-HIRAGANA_TO_KATAKANA = {code: code + 0x60 for code in range(0x3041, 0x3097)}
-
-
-def fold_search_title(title: str) -> str:
-    """`title` as search compares it: accents dropped, lowercased, whitespace collapsed.
-
-    Hiragana folds to katakana, so either spelling finds the other.
-    """
-    # The column compares bytes, so the accent-insensitive match happens here.
-    decomposed = unicodedata.normalize(
-        "NFKD", title.replace(SEARCH_TITLE_SEPARATOR, " ")
-    )
-    kept: list[str] = []
-    for char in decomposed:
-        if char in KANA_VOICING_MARKS and kept:
-            # Only the kana recompose: Hangul stays in jamo, so a syllable
-            # half-typed on a Korean keyboard still matches.
-            kept[-1] = unicodedata.normalize("NFC", kept[-1] + char)
-        elif not unicodedata.combining(char):
-            kept.append(char)
-    bare = "".join(kept).translate(HIRAGANA_TO_KATAKANA)
-    return " ".join(bare.split()).lower()
 
 
 def source_titles(blob: Any, key: str) -> list[str]:
@@ -247,8 +218,8 @@ def resolve_alternative_names(metadata: Mapping[str, Any]) -> list[str]:
     ]
     unique: dict[str, str] = {}
     for title in titles:
-        unique.setdefault(fold_search_title(title), " ".join(title.split()))
-    return [title for folded, title in unique.items() if folded]
+        unique.setdefault(alias_key(title), " ".join(title.split()))
+    return [title for key, title in unique.items() if key]
 
 
 def compute_search_titles(
@@ -1510,11 +1481,11 @@ class Rom(BaseModel):
     @property
     def alternative_names(self) -> list[str]:
         """Every title `resolve_alternative_names` finds, but the displayed name."""
-        folded_name = fold_search_title(self.name or "")
+        name_key = alias_key(self.name or "")
         return [
             title
             for title in resolve_alternative_names(alternative_name_metadata(self))
-            if fold_search_title(title) != folded_name
+            if alias_key(title) != name_key
         ]
 
     @cached_property

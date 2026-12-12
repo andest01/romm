@@ -1,29 +1,39 @@
-"""Golden titles for the folded, byte-compared search titles."""
+"""Golden titles: what a search finds, whatever the database underneath.
+
+Titles are invented. Each one stands for a kind of real title that search has missed.
+"""
 
 import pytest
 from tests.factories import make_rom
 
 from handler.database import db_rom_handler
 from models.platform import Platform
-from models.rom import fold_search_title
+from utils.title_folding import fold_search_title
 
-KOREAN = "젤다의 전설"
+KOREAN = "별의 노래"
 
 
 @pytest.mark.parametrize(
     ("title", "folded"),
     [
-        ("Pokémon", "pokemon"),
-        ("POKEMON", "pokemon"),
-        ("SuPeR MaRiO", "super mario"),
-        # The accents go, the stroke on Ł is a letter of its own.
-        ("Łódź", "łodz"),
-        # ß is a letter, not an accented s.
-        ("Straße", "straße"),
+        ("Rokéto", "roketo"),
+        ("ROKETO", "roketo"),
+        ("SuPeR TuRbO", "super turbo"),
+        # Ł and ø are letters of their own, so a table spells them as an English keyboard types them.
+        ("Łódź", "lodz"),
+        ("Ærø", "aero"),
+        # Case folding spells ß as ss.
+        ("Straße", "strasse"),
         # Full-width letters and the ideographic space fold to their plain forms.
-        ("ＦＩＮＡＬ　ＦＡＮＴＡＳＹ", "final fantasy"),
+        ("ＮＯＶＡ　ＤＡＷＮ", "nova dawn"),
+        # A Roman numeral character spells out as letters.
+        ("Star Saga Ⅶ", "star saga vii"),
+        # Typographic quotes fold to the ones a keyboard types.
+        ("Kira’s Lantern", "kira's lantern"),
+        # ™ and ® go: they are no part of a title's words.
+        ("Zip™-Zap®", "zip-zap"),
         # The voicing mark is part of the kana, so ド stays ド, not ト.
-        ("ドラゴンクエスト", "ドラゴンクエスト"),
+        ("ドラゴンラリー", "ドラゴンラリー"),
         # Half-width kana and hiragana fold to the full-width katakana.
         ("ﾄﾞﾗｺﾞﾝ", "ドラゴン"),
         ("どらごん", "ドラゴン"),
@@ -38,7 +48,7 @@ def test_folding_splits_korean_syllables_into_their_letters():
 
     # Each syllable decomposes into its jamo, so the stored text grows.
     assert len(folded) > len(KOREAN)
-    assert fold_search_title("젤다") in folded
+    assert fold_search_title("노래") in folded
 
 
 def _search_names(term: str) -> set[str | None]:
@@ -48,13 +58,17 @@ def _search_names(term: str) -> set[str | None]:
 @pytest.fixture
 def golden(platform: Platform) -> None:
     names = (
-        "Pokémon Red",
-        "Łódź Racer",
+        "Rokéto Racer",
+        "Łódź Rally",
         "Straße Fighter",
-        "ＦＩＮＡＬ ＦＡＮＴＡＳＹ",
-        "ドラゴンクエスト",
+        "ＮＯＶＡ ＤＡＷＮ",
+        "Star Saga Ⅶ",
+        "ドラゴンラリー",
         KOREAN,
-        "Super Mario Bros",
+        "БУРАН",
+        "Kira’s Lantern",
+        "Zip™-Zap",
+        "Super Turbo Bros",
     )
     # Filenames no term matches, so only the names decide.
     for index, name in enumerate(names):
@@ -64,38 +78,59 @@ def golden(platform: Platform) -> None:
 @pytest.mark.parametrize(
     ("term", "expected"),
     [
-        ("pokemon", {"Pokémon Red"}),
-        ("POKÉMON", {"Pokémon Red"}),
-        ("łódź", {"Łódź Racer"}),
-        ("ŁODZ", {"Łódź Racer"}),
+        ("roketo", {"Rokéto Racer"}),
+        ("ROKÉTO", {"Rokéto Racer"}),
+        ("roke", {"Rokéto Racer"}),
+        ("łódź", {"Łódź Rally"}),
+        ("ŁODZ", {"Łódź Rally"}),
+        ("lodz", {"Łódź Rally"}),
         ("straße", {"Straße Fighter"}),
-        ("final fantasy", {"ＦＩＮＡＬ ＦＡＮＴＡＳＹ"}),
-        ("ＦＩＮＡＬ", {"ＦＩＮＡＬ ＦＡＮＴＡＳＹ"}),
-        ("ドラゴン", {"ドラゴンクエスト"}),
-        ("どらごん", {"ドラゴンクエスト"}),
-        ("젤다", {KOREAN}),
-        ("SuPeR MaRiO", {"Super Mario Bros"}),
-        ("MARIO bros", {"Super Mario Bros"}),
+        ("strasse", {"Straße Fighter"}),
+        ("nova dawn", {"ＮＯＶＡ ＤＡＷＮ"}),
+        ("ＮＯＶＡ", {"ＮＯＶＡ ＤＡＷＮ"}),
+        ("star saga vii", {"Star Saga Ⅶ"}),
+        ("ドラゴン", {"ドラゴンラリー"}),
+        ("どらごん", {"ドラゴンラリー"}),
+        ("ﾄﾞﾗｺﾞﾝ", {"ドラゴンラリー"}),
+        ("노래", {KOREAN}),
+        ("буран", {"БУРАН"}),
+        ("kira's", {"Kira’s Lantern"}),
+        ("kira’s", {"Kira’s Lantern"}),
+        ("zip-zap", {"Zip™-Zap"}),
+        ("SuPeR TuRbO", {"Super Turbo Bros"}),
+        ("TURBO bros", {"Super Turbo Bros"}),
     ],
 )
 @pytest.mark.usefixtures("golden")
-def test_golden_titles_are_found_whatever_the_accents_and_case(
+def test_golden_titles_are_found_whatever_the_accents_case_and_script(
     term: str, expected: set[str]
 ):
     assert _search_names(term) == expected
 
 
-# Known gaps, pinned so a change to them is a decision rather than an accident.
-@pytest.mark.parametrize("term", ["lodz", "strasse", "トラコン"])
+@pytest.mark.parametrize(
+    ("term", "expected"),
+    [
+        # Inside "Rokéto", across the accent.
+        ("ke", {"Rokéto Racer"}),
+        ("ss", {"Straße Fighter"}),
+    ],
+)
 @pytest.mark.usefixtures("golden")
-def test_letters_that_are_not_accented_forms_stay_distinct(term: str):
-    assert _search_names(term) == set()
+def test_a_short_term_matches_inside_a_word(term: str, expected: set[str]):
+    assert _search_names(term) == expected
+
+
+# A decision, pinned so changing it is deliberate: バ, パ and ハ are different words.
+@pytest.mark.usefixtures("golden")
+def test_a_kana_without_its_voicing_mark_is_a_different_word():
+    assert _search_names("トラコン") == set()
 
 
 @pytest.mark.usefixtures("golden")
 def test_the_exact_title_ranks_first_whatever_the_accents(platform: Platform):
-    make_rom(platform, "Pokémon Red and Blue Mix", fs_stem="golden_mix")
+    make_rom(platform, "Rokéto Racer Turbo Mix", fs_stem="golden_mix")
 
-    roms = db_rom_handler.get_roms_scalar(search_term="POKEMON RED")
+    roms = db_rom_handler.get_roms_scalar(search_term="ROKETO RACER")
 
-    assert roms[0].name == "Pokémon Red"
+    assert roms[0].name == "Rokéto Racer"

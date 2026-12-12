@@ -80,7 +80,6 @@ from models.rom import (
     ROM_IS_IDENTIFIED,
     ROM_VISIBILITY_COLUMNS,
     SEARCH_TITLE_COLUMNS,
-    SEARCH_TITLE_SEPARATOR,
     TOP_LEVEL_FILE_CLAUSE,
     Rom,
     RomDeletionTarget,
@@ -104,7 +103,6 @@ from models.rom import (
     compute_full_path_hash,
     compute_name_sort_key,
     compute_search_titles,
-    fold_search_title,
     rom_without_file,
 )
 from models.steam_library import SteamLibraryEntry
@@ -137,6 +135,7 @@ from utils.sql_dialect import (
     optimizer_hint_on_mysql,
     straight_join_on_mysql,
 )
+from utils.title_folding import SEARCH_TITLE_SEPARATOR, fold_search_title
 
 from .base_handler import DBBaseHandler, affected_rows
 from .roms import sibling_groups

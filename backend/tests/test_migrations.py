@@ -617,9 +617,9 @@ def test_the_search_titles_index_revision_reverses_replays_and_refills(
     migration = _load_migration("0171_roms_search_titles_index.py")
     rom = make_rom(
         platform,
-        "Final Fantasy VII",
-        fs_stem="ff7_usa",
-        igdb_metadata={"alternative_names": ["FF7"]},
+        "Star Saga VII",
+        fs_stem="ss7_usa",
+        igdb_metadata={"alternative_names": ["SS7"]},
     )
 
     def stored(connection: sa.Connection) -> str | None:
@@ -644,7 +644,7 @@ def test_the_search_titles_index_revision_reverses_replays_and_refills(
             migration.upgrade()
             migration.upgrade()
 
-        assert stored(connection) == "\x1ffinal fantasy vii\x1fff7_usa.zip\x1fff7\x1f"
+        assert stored(connection) == "\x1fstar saga vii\x1fss7_usa.zip\x1fss7\x1f"
         assert _schema_of(connection, "roms") == before
 
 
