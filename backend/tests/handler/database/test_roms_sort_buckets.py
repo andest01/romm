@@ -249,6 +249,24 @@ def test_platforms_group_by_display_name(with_ids: bool) -> None:
     assert dict(groups) == {"Zebra": 0, "Beta": 1}
 
 
+@pytest.mark.parametrize("with_ids", [True, False])
+def test_platforms_sharing_a_name_keep_their_own_groups(with_ids: bool) -> None:
+    first = make_platform("psx", name="PlayStation")
+    middle = make_platform("nes", name="NES")
+    last = make_platform("ps1", name="PlayStation")
+    make_rom(first, "one")
+    make_rom(middle, "two")
+    make_rom(last, "three")
+
+    _, groups = _index("platform_id", with_ids=with_ids)
+
+    assert groups == [
+        ("PlayStation (psx)", 0),
+        ("NES", 1),
+        ("PlayStation (ps1)", 2),
+    ]
+
+
 def test_an_unknown_sort_falls_back_to_letters(platform: Platform) -> None:
     make_rom(platform, "Alpha")
 

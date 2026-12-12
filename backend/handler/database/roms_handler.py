@@ -2351,11 +2351,21 @@ class DBRomsHandler(DBBaseHandler):
             column = _zero_unset_folded(sort_key.column)
         platform_names: dict[int, str] = {}
         if sort_key.column.key == PLATFORM_KEY:
+            platforms = session.execute(
+                select(
+                    Platform.id, Platform.custom_name, Platform.name, Platform.fs_slug
+                )
+            ).all()
+            names = {row.id: row.custom_name or row.name for row in platforms}
+            shared = Counter(names.values())
+            # A shared label would file one platform's games under the other's.
             platform_names = {
-                platform_id: custom_name or name
-                for platform_id, custom_name, name in session.execute(
-                    select(Platform.id, Platform.custom_name, Platform.name)
-                ).all()
+                row.id: (
+                    f"{names[row.id]} ({row.fs_slug})"
+                    if shared[names[row.id]] > 1
+                    else names[row.id]
+                )
+                for row in platforms
             }
         return sort_bucket(sort_key.column.key, column, platform_names)
 
@@ -2378,7 +2388,7 @@ class DBRomsHandler(DBBaseHandler):
                 zip(reversed(values), range(len(values) - 1, -1, -1), strict=True)
             )
             first.pop(lost, None)
-            # Two platforms can share a name, and the first position wins.
+            # A label two values share keeps its first position.
             labelled: dict[str, int] = {}
             for value, start in sorted(first.items(), key=lambda item: item[1]):
                 labelled.setdefault(bucket.label(value), start)

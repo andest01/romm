@@ -252,6 +252,9 @@ interface State {
   // Bumped whenever a different result replaces the displayed one.
   resultEpoch: number;
   charIndex: Record<string, number>;
+  // The order `charIndex` was built for, which leads `orderBy` while a
+  // refresh for a new sort is in flight.
+  charIndexOrderBy: GalleryOrderKey | null;
   romIdIndex: number[];
   byPosition: Map<number, SimpleRom>;
   loadedWindows: Set<number>;
@@ -297,6 +300,7 @@ const defaults = (): State => ({
   resultParams: null,
   resultEpoch: 0,
   charIndex: {},
+  charIndexOrderBy: null,
   romIdIndex: [],
   byPosition: new Map(),
   loadedWindows: new Set(),
@@ -633,6 +637,7 @@ export default defineStore("v2GalleryRoms", {
           this.orderBy === null &&
           this.total > 0 &&
           Object.keys(data.char_index).length === 0;
+        this.charIndexOrderBy = this.effectiveOrderBy;
       }
       if (sidecars.withRomIdIndex !== false && data.rom_id_index) {
         this.romIdIndex = data.rom_id_index;

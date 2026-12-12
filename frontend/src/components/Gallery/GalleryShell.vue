@@ -383,10 +383,12 @@ const stripVisible = computed(() => !smAndDown.value && lettersSupported.value);
 const jumpMenuVisible = computed(
   () => smAndDown.value && lettersSupported.value,
 );
-// The other sorts group by a label (a year, a platform, a size range).
-const sectionsSupported = computed(
-  () => galleryRoms.effectiveOrderBy !== null && !lettersSupported.value,
-);
+// The other sorts group by a label (a year, a platform, a size range). Read
+// off the order `charIndex` holds, since a refresh keeps the old one on screen.
+const sectionsSupported = computed(() => {
+  const key = galleryRoms.charIndexOrderBy;
+  return key !== null && !orderSupportsLetters(key);
+});
 function sectionLabel(section: string): string {
   return section === UNKNOWN_SECTION ? t("gallery.section-unknown") : section;
 }

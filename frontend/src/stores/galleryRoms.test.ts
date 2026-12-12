@@ -196,6 +196,20 @@ describe("galleryRoms windowed fetch", () => {
     await store.fetchInitialMetadata();
 
     expect(store.charIndex).toEqual({ "2024": 0, "2021": 2 });
+    expect(store.charIndexOrderBy).toBe("created_at");
+  });
+
+  it("keeps the char index's order until a new sort's result applies", async () => {
+    getRoms.mockResolvedValue({
+      data: { total: 1, items: [], char_index: { a: 0 }, rom_id_index: [1] },
+    });
+    const store = storeGalleryRoms();
+    store.setOrderBy("name");
+    await store.fetchInitialMetadata();
+
+    store.setOrderBy("created_at");
+
+    expect(store.charIndexOrderBy).toBe("name");
   });
 
   it("fetches the filter values once per scope", async () => {
