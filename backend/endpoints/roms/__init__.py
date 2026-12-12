@@ -960,7 +960,7 @@ def get_roms(
         with_ids=read_ids,
         with_groups=with_char_index,
         # Only an index request builds the cached list.
-        cache_key=sidecar_cache_key if read_ids == with_rom_id_index else None,
+        cache_key=sidecar_cache_key if with_rom_id_index or not read_ids else None,
         **filter_kwargs,
     )
     char_index_dict = dict(char_index)

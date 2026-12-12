@@ -6,6 +6,7 @@ from typing import Any, NamedTuple
 from sqlalchemy import BigInteger, Integer, case, cast, func, literal_column, null
 from sqlalchemy.sql.elements import ColumnElement
 
+from utils.database import MS_PER_DAY
 from utils.sql_dialect import DialectCase
 
 UNKNOWN_BUCKET = "Unknown"
@@ -13,7 +14,6 @@ UNKNOWN_BUCKET = "Unknown"
 _MB = 1024 * 1024
 _GB = 1024 * _MB
 _HOUR = 3600
-_MS_PER_DAY = 86_400_000
 # MariaDB's day number for 1970-01-01.
 _EPOCH_DAY_NUMBER = 719_528
 
@@ -45,8 +45,8 @@ _VALUE_KEYS = frozenset({"rating", "difficulty"})
 PLATFORM_KEY = "platform_id"
 
 BUCKETED_SORT_KEYS: frozenset[str] = frozenset(
-    {*_BANDS, *_TIMESTAMP_KEYS, *_EPOCH_MS_KEYS, *_VALUE_KEYS}
-) | {PLATFORM_KEY}
+    {*_BANDS, *_TIMESTAMP_KEYS, *_EPOCH_MS_KEYS, *_VALUE_KEYS, PLATFORM_KEY}
+)
 
 
 class SortBucket(NamedTuple):
@@ -72,9 +72,9 @@ def _epoch_ms_year(milliseconds: Any) -> ColumnElement[int]:
     # Counting days from year 0 keeps the dividend positive, so integer division
     # rounds a time before 1970 down to its own day.
     since_year_zero = milliseconds + literal_column(
-        str(_EPOCH_DAY_NUMBER * _MS_PER_DAY), BigInteger
+        str(_EPOCH_DAY_NUMBER * MS_PER_DAY), BigInteger
     )
-    per_day = literal_column(str(_MS_PER_DAY), Integer)
+    per_day = literal_column(str(MS_PER_DAY), Integer)
     # Division binds tighter than `+`, so the sum is parenthesised.
     pg_days = since_year_zero.op("/", precedence=8)(per_day)
     maria_days = since_year_zero.op("DIV", precedence=8)(per_day)

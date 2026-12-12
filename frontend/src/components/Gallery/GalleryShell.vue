@@ -392,20 +392,25 @@ const sectionsSupported = computed(() => {
 function sectionLabel(section: string): string {
   return section === UNKNOWN_SECTION ? t("gallery.section-unknown") : section;
 }
-const groupByItems = computed<GroupByItem[]>(() => {
-  const grouped = lettersSupported.value
-    ? { icon: "mdi-alphabetical-variant", title: t("gallery.view-grouped") }
-    : { icon: "mdi-format-list-group", title: t("gallery.view-sections") };
-  return [
-    {
-      id: "none",
-      icon: "mdi-view-agenda-outline",
-      ariaLabel: t("gallery.view-flat"),
-      title: t("gallery.view-flat"),
-    },
-    { id: "letter", ariaLabel: grouped.title, ...grouped },
-  ];
-});
+// Empty keeps the toolbar's flat / letter pair.
+const groupByItems = computed<GroupByItem[]>(() =>
+  sectionsSupported.value
+    ? [
+        {
+          id: "none",
+          icon: "mdi-view-agenda-outline",
+          ariaLabel: t("gallery.view-flat"),
+          title: t("gallery.view-flat"),
+        },
+        {
+          id: "letter",
+          icon: "mdi-format-list-group",
+          ariaLabel: t("gallery.view-sections"),
+          title: t("gallery.view-sections"),
+        },
+      ]
+    : [],
+);
 // Card-art width reference (matches GameCard's `--r-card-art-w`); sets the
 // fixed card HEIGHT (a 2/3 cover at this width). Real width follows the ratio.
 const CARD_GAP_PX = 12;
@@ -528,6 +533,9 @@ const {
   listSettledDetail: listExpansion.settledPanelHeight,
   fallbackRatio: coverAspectRatio,
 });
+const sectionMenuVisible = computed(
+  () => sectionsSupported.value && groupOrder.value.length > 0,
+);
 
 // Where the open row sits in the packed list. Recomputed when a row opens or
 // the list re-packs, never on the animation's frames.
@@ -1149,7 +1157,7 @@ defineExpose({
                   @pick="scrollToLetter"
                 />
                 <SectionJumpMenu
-                  v-else-if="sectionsSupported && groupOrder.length > 0"
+                  v-else-if="sectionMenuVisible"
                   :sections="groupOrder"
                   :current="currentLetter"
                   :label="sectionLabel"
@@ -1219,11 +1227,7 @@ defineExpose({
             v-if="itemKind(item as GalleryItem) === 'letter-header'"
             role="rowheader"
             :class="{ 'r-shell__section-heading': sectionsSupported }"
-            :label="
-              sectionsSupported
-                ? sectionLabel(asLetterHeader(item as GalleryItem).letter)
-                : asLetterHeader(item as GalleryItem).letter
-            "
+            :label="sectionLabel(asLetterHeader(item as GalleryItem).letter)"
           />
 
           <div
@@ -1354,7 +1358,7 @@ defineExpose({
           @pick="scrollToLetter"
         />
         <SectionJumpMenu
-          v-else-if="sectionsSupported && groupOrder.length > 0"
+          v-else-if="sectionMenuVisible"
           :sections="groupOrder"
           :current="currentLetter"
           :label="sectionLabel"

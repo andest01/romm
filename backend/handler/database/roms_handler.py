@@ -2403,13 +2403,10 @@ class DBRomsHandler(DBBaseHandler):
             if letter is None:
                 continue
             group = weight[0] if weight else letter
-            found = starts.get(group)
-            if found is None:
-                starts[group] = (letter, position)
-            elif letter < found[0]:
-                # The lowest spelling labels the group, so a plain letter covers
-                # its accented forms.
-                starts[group] = (letter, found[1])
+            label, start = starts.get(group, (letter, position))
+            # The lowest spelling labels the group, so a plain letter covers its
+            # accented forms.
+            starts[group] = (min(label, letter), start)
         return sorted(starts.values(), key=lambda group: group[1])
 
     @staticmethod
