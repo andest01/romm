@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// SectionStrip: the gallery's desktop jump bar, for letters and for the sorts
-// that group by label (a year, a platform, a size range). Each section is a
-// tick placed where it starts in the result, and a bubble names the one under
-// the pointer, like a scrollbar that knows its sections.
+// SectionStrip: the desktop jump bar. Each section's tick sits where it starts
+// in the result, so the strip reads like a scrollbar that knows its sections.
 import { computed, ref } from "vue";
 import type { LetterRange } from "@/composables/useGalleryVirtualItems";
 import { moveFocus } from "@/composables/useSpatialNav";

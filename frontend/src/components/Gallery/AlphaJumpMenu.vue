@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// AlphaJumpMenu: the gallery's jump-to-letter on phones and tablets, where a
-// strip would eat into the grid: a toolbar button that opens the letters as a
-// grid of touch targets.
+// AlphaJumpMenu: jump-to-letter on phones and tablets, where a strip would eat
+// into the grid.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ALPHABET } from "@/composables/useGalleryVirtualItems";

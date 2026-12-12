@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// SectionJumpMenu: on phones and tablets, the gallery's jump list for a sort
-// that groups by label (a year, a platform, a size range) instead of first
-// letter. Desktop jumps from the SectionStrip instead.
+// SectionJumpMenu: the section list on phones and tablets, where desktop has
+// the SectionStrip.
 import { useI18n } from "vue-i18n";
 import { RButton, RMenu, RMenuItem } from "@/lib";
 
