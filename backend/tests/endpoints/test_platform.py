@@ -84,7 +84,6 @@ def test_update_platform_custom_name(client, access_token, platform):
 def test_renaming_a_platform_clears_the_cached_groups(
     client, access_token, platform, body, clears
 ):
-    # The platform sort's cached groups carry display names.
     with patch.object(db_rom_handler, "invalidate_filter_values_cache") as clear:
         response = client.put(
             f"/api/platforms/{platform.id}",
