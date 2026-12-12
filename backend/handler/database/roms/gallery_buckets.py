@@ -3,7 +3,16 @@
 from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
-from sqlalchemy import BigInteger, Integer, case, cast, func, literal_column, null
+from sqlalchemy import (
+    BigInteger,
+    Integer,
+    case,
+    cast,
+    func,
+    literal,
+    literal_column,
+    null,
+)
 from sqlalchemy.sql.elements import ColumnElement
 
 from utils.database import MS_PER_DAY
@@ -60,11 +69,21 @@ def _pg_year(moment: ColumnElement[Any]) -> ColumnElement[int]:
     return cast(func.date_part("year", moment), Integer)
 
 
-def _utc_year(timestamp: Any) -> ColumnElement[int]:
-    # MariaDB returns the UTC time RomM wrote, while PostgreSQL uses the session zone.
+def splits_by_local_year(key: str) -> bool:
+    """Whether a sort's groups depend on the caller's UTC offset."""
+    return key in _TIMESTAMP_KEYS
+
+
+def _local_year(timestamp: Any, utc_offset_minutes: int) -> ColumnElement[int]:
+    # MariaDB returns the UTC time RomM wrote, while PostgreSQL uses the session
+    # zone. A fixed shift keeps the years in sort order.
+    offset = literal(utc_offset_minutes, Integer)
     return DialectCase(
-        postgresql=_pg_year(func.timezone("UTC", timestamp)),
-        mysql=func.year(timestamp),
+        postgresql=_pg_year(
+            func.timezone("UTC", timestamp)
+            + literal_column("INTERVAL '1 minute'") * offset
+        ),
+        mysql=func.year(func.timestampadd(literal_column("MINUTE"), offset, timestamp)),
     )
 
 
@@ -88,7 +107,10 @@ def _epoch_ms_year(milliseconds: Any) -> ColumnElement[int]:
 
 
 def sort_bucket(
-    key: str, column: Any, platform_names: Mapping[int, str]
+    key: str,
+    column: Any,
+    platform_names: Mapping[int, str],
+    utc_offset_minutes: int = 0,
 ) -> SortBucket | None:
     """Return how to group a sort, or None when its values have no groups.
 
@@ -96,6 +118,8 @@ def sort_bucket(
         key: the sort column's attribute name.
         column: the expression the query orders by, with unset values as NULL.
         platform_names: display names by ID, read only for a platform sort.
+        utc_offset_minutes: the caller's offset, which sets where a timestamp's
+            year ends. Release dates stay in UTC.
     """
 
     def labelled(
@@ -116,7 +140,7 @@ def sort_bucket(
         )
         return labelled(index, lambda value: bands.labels[int(value)])
     if key in _TIMESTAMP_KEYS:
-        return labelled(_utc_year(column))
+        return labelled(_local_year(column, utc_offset_minutes))
     if key in _EPOCH_MS_KEYS:
         return labelled(_epoch_ms_year(column))
     if key in _VALUE_KEYS:

@@ -653,11 +653,11 @@ def get_roms(
                 "Whether to return `char_index`: a map from each group of the"
                 " sort to the position in the full result where it starts, for a"
                 ' jump bar. `{"A": 0, "B": 38}` means the first rom starting with'
-                " B is at position 38. Groups are listed in gallery order, and the"
-                " years are in UTC. Text sorts group by first letter."
-                " `platform_id` groups by platform name. `created_at`,"
-                " `updated_at`, `last_played` and `first_release_date` group by"
-                " year. `rating` and `difficulty` group by value."
+                " B is at position 38. Groups are listed in gallery order. Text"
+                " sorts group by first letter. `platform_id` groups by platform"
+                " name. `created_at`, `updated_at` and `last_played` group by year"
+                " in the zone `utc_offset` gives, and `first_release_date` by year"
+                " in UTC. `rating` and `difficulty` group by value."
                 " `average_rating`, `fs_size_bytes` and `hltb_main_story` group by"
                 ' range, such as `10–100 MB`. Roms without a value are under `"Unknown"`.'
                 " It is empty for other sorts and when a search is ranked by"
@@ -665,6 +665,19 @@ def get_roms(
             )
         ),
     ] = True,
+    utc_offset: Annotated[
+        int,
+        Query(
+            ge=-14 * 60,
+            le=14 * 60,
+            description=(
+                "The caller's offset from UTC in minutes, positive east of"
+                " Greenwich, such as `60` for Paris in winter. It sets where a year"
+                " ends in the `char_index` groups of a `created_at`, `updated_at`"
+                " or `last_played` sort. Send the offset in effect on 1 January."
+            ),
+        ),
+    ] = 0,
     with_rom_id_index: Annotated[
         bool,
         Query(
@@ -959,6 +972,7 @@ def get_roms(
         filters,
         with_ids=read_ids,
         with_groups=with_char_index,
+        utc_offset_minutes=utc_offset,
         # Only an index request builds the cached list.
         cache_key=sidecar_cache_key if with_rom_id_index or not read_ids else None,
         **filter_kwargs,

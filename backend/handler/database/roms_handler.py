@@ -149,6 +149,7 @@ from .roms.gallery_buckets import (
     PLATFORM_KEY,
     SortBucket,
     sort_bucket,
+    splits_by_local_year,
 )
 from .roms.sibling_groups import sibling_group_key
 from .snapshots_handler import link_channels_to_keys, move_channels
@@ -2260,6 +2261,7 @@ class DBRomsHandler(DBBaseHandler):
         visibility: RomVisibilityFilter,
         with_ids: bool = True,
         with_groups: bool = True,
+        utc_offset_minutes: int = 0,
         cache_key: str | None = None,
         session: Session = INJECTED_SESSION,
         **filter_kwargs: Any,
@@ -2269,6 +2271,7 @@ class DBRomsHandler(DBBaseHandler):
         Args:
             query: the filtered gallery query.
             unfiltered_query: the same query before `filter_roms`.
+            utc_offset_minutes: the caller's offset, for the years of a timestamp sort.
             filter_kwargs: the rest of `filter_roms`'s arguments.
 
         Returns:
@@ -2290,11 +2293,15 @@ class DBRomsHandler(DBBaseHandler):
             )
             return ids, []
 
+        if not splits_by_local_year(sort_key.column.key):
+            utc_offset_minutes = 0
         cached_ids: list[int] = []
         if cache_key:
             version = _filter_values_cache_version()
             id_key = _rom_id_index_redis_key(cache_key, version)
             group_key = _char_index_redis_key(cache_key, version)
+            if utc_offset_minutes:
+                group_key = f"{group_key}:utc{utc_offset_minutes:+d}"
             with sync_cache.pipeline(transaction=False) as pipe:
                 pipe.get(group_key)
                 pipe.lrange(id_key, 0, -1)
@@ -2305,7 +2312,9 @@ class DBRomsHandler(DBBaseHandler):
                 return cached_ids if with_ids else [], json.loads(cached_groups)
 
         bucket = (
-            self._gallery_bucket(query, sort_key, session=session) if bucketed else None
+            self._gallery_bucket(query, sort_key, utc_offset_minutes, session=session)
+            if bucketed
+            else None
         )
         ids = []
         if bucket is not None and not with_ids and not cached_ids:
@@ -2343,7 +2352,12 @@ class DBRomsHandler(DBBaseHandler):
         return (cached_ids or ids) if with_ids else [], groups
 
     def _gallery_bucket(
-        self, query: RomSelect, sort_key: _GallerySortKey, *, session: Session
+        self,
+        query: RomSelect,
+        sort_key: _GallerySortKey,
+        utc_offset_minutes: int,
+        *,
+        session: Session,
     ) -> SortBucket | None:
         """Group by whatever `query` orders by, which a grouped query may replace."""
         column = query.get_execution_options().get(_GROUP_SORT_COLUMN_OPTION)
@@ -2367,7 +2381,9 @@ class DBRomsHandler(DBBaseHandler):
                 )
                 for row in platforms
             }
-        return sort_bucket(sort_key.column.key, column, platform_names)
+        return sort_bucket(
+            sort_key.column.key, column, platform_names, utc_offset_minutes
+        )
 
     @staticmethod
     def _group_starts(

@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
@@ -23,6 +24,8 @@ def _index(
     grouped: bool = False,
     user_id: int | None = None,
     with_ids: bool = True,
+    utc_offset_minutes: int = 0,
+    cache_key: str | None = None,
     session: Session | None = None,
 ) -> tuple[list[int], list[tuple[str, int]]]:
     filters = RomFilterParams(group_by_meta_id=grouped)
@@ -42,7 +45,13 @@ def _index(
     if session is not None:
         kwargs["session"] = session
     return db_rom_handler.get_gallery_index(
-        query, unfiltered, filters, with_ids=with_ids, **kwargs
+        query,
+        unfiltered,
+        filters,
+        with_ids=with_ids,
+        utc_offset_minutes=utc_offset_minutes,
+        cache_key=cache_key,
+        **kwargs,
     )
 
 
@@ -202,6 +211,60 @@ def test_timestamp_years_split_at_midnight_utc(
         _, groups = _index("created_at", with_ids=with_ids, session=session)
 
     assert groups == [("2025", 0), ("2026", 1)]
+
+
+def _new_year_eve_and_day(platform: Platform) -> None:
+    for position, moment in enumerate(
+        (datetime(2025, 12, 31, 23, tzinfo=UTC), datetime(2026, 1, 1, 3, tzinfo=UTC))
+    ):
+        make_rom(platform, f"game {position}", created_at=moment)
+
+
+@pytest.mark.parametrize(
+    ("utc_offset_minutes", "expected"),
+    [(-300, [("2025", 0)]), (120, [("2026", 0)]), (0, [("2025", 0), ("2026", 1)])],
+)
+@pytest.mark.parametrize("with_ids", [True, False])
+def test_timestamp_years_follow_the_callers_offset(
+    platform: Platform,
+    with_ids: bool,
+    utc_offset_minutes: int,
+    expected: list[tuple[str, int]],
+) -> None:
+    _new_year_eve_and_day(platform)
+
+    with sync_session.begin() as session:
+        if session.get_bind().dialect.name == "postgresql":
+            session.execute(text("SET LOCAL TIME ZONE '-05:00'"))
+        _, groups = _index(
+            "created_at",
+            with_ids=with_ids,
+            utc_offset_minutes=utc_offset_minutes,
+            session=session,
+        )
+
+    assert groups == expected
+
+
+def test_release_years_ignore_the_callers_offset(platform: Platform) -> None:
+    make_rom(platform, "game", manual_metadata={"first_release_date": _ms(1992)})
+
+    _, groups = _index("first_release_date", utc_offset_minutes=-300)
+
+    assert groups == [("1992", 0)]
+
+
+def test_cached_groups_are_kept_per_offset(platform: Platform) -> None:
+    _new_year_eve_and_day(platform)
+    cache_key = f"sort-buckets-{uuid4()}"
+
+    new_york = _index("created_at", utc_offset_minutes=-300, cache_key=cache_key)
+    paris = _index("created_at", utc_offset_minutes=120, cache_key=cache_key)
+    new_york_again = _index("created_at", utc_offset_minutes=-300, cache_key=cache_key)
+
+    # The second New York read comes from the cache, as JSON lists.
+    assert dict(new_york[1]) == dict(new_york_again[1]) == {"2025": 0}
+    assert dict(paris[1]) == {"2026": 0}
 
 
 @pytest.mark.parametrize("order_dir", ["asc", "desc"])

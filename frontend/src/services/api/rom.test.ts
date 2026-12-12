@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import romApi, { type UpdateRom } from "@/services/api/rom";
 import storeUpload from "@/stores/upload";
 
@@ -181,6 +181,35 @@ describe("romApi.uploadRoms", () => {
       expect.anything(),
     );
     expect(storeUpload().files[0]?.finished).toBe(true);
+  });
+});
+
+describe("getRoms sort groups", () => {
+  beforeEach(() => {
+    get.mockReset();
+    get.mockResolvedValue({ data: {} });
+    // Five hours behind UTC, as in New York.
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(300);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function sentParams(
+    params: Parameters<typeof romApi.getRoms>[0],
+  ): Promise<Record<string, unknown>> {
+    await romApi.getRoms(params);
+    return get.mock.calls[0]![1].params as Record<string, unknown>;
+  }
+
+  it("sends the browser's UTC offset with the groups", async () => {
+    expect((await sentParams({})).utc_offset).toBe(-300);
+  });
+
+  it("leaves the offset out when the groups are off", async () => {
+    expect(await sentParams({ withCharIndex: false })).not.toHaveProperty(
+      "utc_offset",
+    );
   });
 });
 
