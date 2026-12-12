@@ -40,13 +40,14 @@ const INITIAL_FOCUS = [".r-menu-item--active", ".r-menu-item"];
         v-bind="activatorProps"
         variant="outlined"
         surface
-        icon="mdi-format-list-group"
+        icon="mdi-table-of-contents"
         rounded="circle"
         class="section-jump__btn"
         :aria-label="t('gallery.jump-to-section')"
         :title="t('gallery.jump-to-section')"
       />
     </template>
+    <div class="section-jump__label">{{ t("gallery.jump-to-section") }}</div>
     <RMenuItem
       v-for="section in sections"
       :key="section"
@@ -62,5 +63,13 @@ const INITIAL_FOCUS = [".r-menu-item--active", ".r-menu-item"];
 <style scoped>
 .section-jump__btn {
   flex: none;
+}
+.section-jump__label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: var(--r-font-weight-semibold);
+  color: var(--r-color-fg-muted);
+  padding: 4px 12px 2px;
 }
 </style>
