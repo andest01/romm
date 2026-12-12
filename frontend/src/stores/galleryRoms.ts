@@ -67,10 +67,14 @@ export function isGalleryOrderKey(value: string): value is GalleryOrderKey {
   return (GALLERY_ORDER_KEYS as readonly string[]).includes(value);
 }
 
-/** The keys whose `char_index` holds first letters, the only groups the gallery
- * draws. Listed rather than read off an empty `charIndex`, which is also what
- * an unfetched gallery looks like. */
+/** The keys whose `char_index` holds first letters. The other keys group by
+ * platform, year or range, which the gallery shows as labelled sections.
+ * Listed rather than read off `charIndex`, which an unfetched gallery leaves
+ * empty. */
 const LEXICAL_ORDER_KEYS: ReadonlySet<string> = new Set(["name", "fs_name"]);
+
+/** The `char_index` key the backend files roms without a sort value under. */
+export const UNKNOWN_SECTION = "Unknown";
 
 export function orderSupportsLetters(key: GalleryOrderKey): boolean {
   return LEXICAL_ORDER_KEYS.has(key);
@@ -624,9 +628,7 @@ export default defineStore("v2GalleryRoms", {
       // blank whatever a previous fetch populated (same trap `fetchWindowAt`
       // guards with `withAggregations`).
       if (sidecars.withCharIndex !== false && data.char_index) {
-        const lettered =
-          this.orderBy === null || orderSupportsLetters(this.orderBy);
-        this.charIndex = lettered ? data.char_index : {};
+        this.charIndex = data.char_index;
         this.relevanceLed =
           this.orderBy === null &&
           this.total > 0 &&

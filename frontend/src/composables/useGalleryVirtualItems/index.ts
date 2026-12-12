@@ -123,6 +123,10 @@ interface Options {
    * lowercase / digits: `availableLetters` and the row letter sets
    * normalise to AlphaStrip's bucket shape. */
   charIndex: Ref<Record<string, number>> | ComputedRef<Record<string, number>>;
+  /** True when `charIndex` holds section labels (a year, a platform) instead
+   *  of first letters. Labels are kept as sent rather than folded into A–Z;
+   *  the rest of this composable still calls each group a "letter". */
+  sections?: Ref<boolean> | ComputedRef<boolean>;
   /** Current column count for grid modes (responsive). */
   columns: Ref<number> | ComputedRef<number>;
   /** True while the very first window is in flight (no `total` yet). */
@@ -179,9 +183,13 @@ interface LetterRange {
 function buildLetterRanges(
   charIndex: Record<string, number>,
   total: number,
+  sections = false,
 ): LetterRange[] {
   const entries = Object.entries(charIndex)
-    .map(([letter, off]) => [normaliseBackendLetter(letter), off] as const)
+    .map(
+      ([group, off]) =>
+        [sections ? group : normaliseBackendLetter(group), off] as const,
+    )
     .sort((a, b) => a[1] - b[1]);
   const ranges: LetterRange[] = [];
   for (const [i, [letter, start]] of entries.entries()) {
@@ -269,7 +277,11 @@ export function useGalleryVirtualItems(opts: Options) {
   const skeletonRows = opts.skeletonRowCount ?? 4;
 
   const letterRanges = computed<LetterRange[]>(() =>
-    buildLetterRanges(opts.charIndex.value, opts.total.value),
+    buildLetterRanges(
+      opts.charIndex.value,
+      opts.total.value,
+      opts.sections?.value ?? false,
+    ),
   );
 
   const cardHeightPx = () =>
@@ -458,10 +470,10 @@ export function useGalleryVirtualItems(opts: Options) {
     void (opts.ratioVersion ? opts.ratioVersion.value : 0);
     const ratioAt = makeRatioAt();
 
-    // A non-lexical sort (size, rating, a date) gets no server char index,
-    // so grouping would have no headers to build and would render nothing.
+    // A sort without groups gets no server char index, so grouping would have
+    // no headers to build and would render nothing.
     if (opts.groupBy.value === "letter" && ranges.length > 0) {
-      // Header + own flow-packed rows per letter (rows restart per letter).
+      // Header + own flow-packed rows per group (rows restart per group).
       for (const range of ranges) {
         items.push(shareHeader(range.letter));
         for (const row of packFlowRows(
@@ -505,6 +517,11 @@ export function useGalleryVirtualItems(opts: Options) {
     for (const r of letterRanges.value) set.add(r.letter);
     return set;
   });
+
+  // Every group in gallery order, for a jump menu of section labels.
+  const groupOrder = computed<string[]>(() =>
+    letterRanges.value.map((r) => r.letter),
+  );
 
   // letter → index in virtualItems for scroll-to-letter.
   const letterToIndex = computed<Map<string, number>>(() => {
@@ -556,6 +573,7 @@ export function useGalleryVirtualItems(opts: Options) {
     virtualItems,
     letterToIndex,
     availableLetters,
+    groupOrder,
     getItemHeight,
     ALPHABET,
   };

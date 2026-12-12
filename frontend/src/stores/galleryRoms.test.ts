@@ -181,19 +181,21 @@ describe("galleryRoms windowed fetch", () => {
     expect(params.withTotal).toBeUndefined();
   });
 
-  it.each<[GalleryOrderKey, Record<string, number>]>([
-    ["name", { a: 0 }],
-    ["created_at", {}],
-  ])("keeps only letter groups, sorted by %s", async (orderBy, expected) => {
+  it("keeps the sections of a sort without letters", async () => {
     getRoms.mockResolvedValue({
-      data: { total: 1, items: [], char_index: { a: 0 }, rom_id_index: [1] },
+      data: {
+        total: 3,
+        items: [],
+        char_index: { "2024": 0, "2021": 2 },
+        rom_id_index: [1, 2, 3],
+      },
     });
     const store = storeGalleryRoms();
-    store.setOrderBy(orderBy);
+    store.setOrderBy("created_at");
 
     await store.fetchInitialMetadata();
 
-    expect(store.charIndex).toEqual(expected);
+    expect(store.charIndex).toEqual({ "2024": 0, "2021": 2 });
   });
 
   it("fetches the filter values once per scope", async () => {

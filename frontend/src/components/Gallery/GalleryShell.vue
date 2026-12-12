@@ -40,10 +40,13 @@ import AlphaJumpMenu from "@/components/Gallery/AlphaJumpMenu.vue";
 import AlphaStrip from "@/components/Gallery/AlphaStrip.vue";
 import BackToTopButton from "@/components/Gallery/BackToTopButton.vue";
 import FilterDrawer from "@/components/Gallery/FilterDrawer.vue";
-import GalleryToolbar from "@/components/Gallery/GalleryToolbar.vue";
+import GalleryToolbar, {
+  type GroupByItem,
+} from "@/components/Gallery/GalleryToolbar.vue";
 import GameListHeader from "@/components/Gallery/GameListHeader.vue";
 import GameListRow from "@/components/Gallery/GameListRow.vue";
 import GameListSkeletonRow from "@/components/Gallery/GameListSkeletonRow.vue";
+import SectionJumpMenu from "@/components/Gallery/SectionJumpMenu.vue";
 import SelectionBar from "@/components/Gallery/SelectionBar.vue";
 import {
   getListColumns,
@@ -93,6 +96,7 @@ import storeGalleryRoms, {
   DEFAULT_ORDER_BY,
   type GalleryOrderKey,
   orderSupportsLetters,
+  UNKNOWN_SECTION,
 } from "@/stores/galleryRoms";
 import storeGallerySelection from "@/stores/gallerySelection";
 import storeScrollRestoration from "@/stores/scrollRestoration";
@@ -379,6 +383,27 @@ const stripVisible = computed(() => !smAndDown.value && lettersSupported.value);
 const jumpMenuVisible = computed(
   () => smAndDown.value && lettersSupported.value,
 );
+// The other sorts group by a label (a year, a platform, a size range).
+const sectionsSupported = computed(
+  () => galleryRoms.effectiveOrderBy !== null && !lettersSupported.value,
+);
+function sectionLabel(section: string): string {
+  return section === UNKNOWN_SECTION ? t("gallery.section-unknown") : section;
+}
+const groupByItems = computed<GroupByItem[]>(() => {
+  const grouped = lettersSupported.value
+    ? { icon: "mdi-alphabetical-variant", title: t("gallery.view-grouped") }
+    : { icon: "mdi-format-list-group", title: t("gallery.view-sections") };
+  return [
+    {
+      id: "none",
+      icon: "mdi-view-agenda-outline",
+      ariaLabel: t("gallery.view-flat"),
+      title: t("gallery.view-flat"),
+    },
+    { id: "letter", ariaLabel: grouped.title, ...grouped },
+  ];
+});
 // Card-art width reference (matches GameCard's `--r-card-art-w`); sets the
 // fixed card HEIGHT (a 2/3 cover at this width). Real width follows the ratio.
 const CARD_GAP_PX = 12;
@@ -475,26 +500,32 @@ const notFoundMessageRef = computed(
   () => props.notFoundMessage ?? props.emptyMessage,
 );
 
-const { virtualItems, letterToIndex, availableLetters, getItemHeight } =
-  useGalleryVirtualItems({
-    layout,
-    groupBy,
-    total,
-    charIndex,
-    columns,
-    loadingInitial,
-    emptyMessage: emptyMessageRef,
-    notFound: notFoundRef,
-    notFoundMessage: notFoundMessageRef,
-    skeletonRowCount: props.skeletonRowCount,
-    cardHeight,
-    rowWidth: usableWidth,
-    gap: CARD_GAP_PX,
-    ratioAt,
-    ratioVersion,
-    listSettledDetail: listExpansion.settledPanelHeight,
-    fallbackRatio: coverAspectRatio,
-  });
+const {
+  virtualItems,
+  letterToIndex,
+  availableLetters,
+  groupOrder,
+  getItemHeight,
+} = useGalleryVirtualItems({
+  layout,
+  groupBy,
+  total,
+  charIndex,
+  sections: sectionsSupported,
+  columns,
+  loadingInitial,
+  emptyMessage: emptyMessageRef,
+  notFound: notFoundRef,
+  notFoundMessage: notFoundMessageRef,
+  skeletonRowCount: props.skeletonRowCount,
+  cardHeight,
+  rowWidth: usableWidth,
+  gap: CARD_GAP_PX,
+  ratioAt,
+  ratioVersion,
+  listSettledDetail: listExpansion.settledPanelHeight,
+  fallbackRatio: coverAspectRatio,
+});
 
 // Where the open row sits in the packed list. Recomputed when a row opens or
 // the list re-packs, never on the animation's frames.
@@ -1085,6 +1116,7 @@ defineExpose({
           >
             <GalleryToolbar
               :group-by="groupBy"
+              :group-by-items="groupByItems"
               :layout="layout"
               :position="toolbarPosition"
               :sort-dir="orderDir"
@@ -1112,6 +1144,13 @@ defineExpose({
                   :available="availableLetters"
                   :current="currentLetter"
                   :direction="orderDir"
+                  @pick="scrollToLetter"
+                />
+                <SectionJumpMenu
+                  v-else-if="sectionsSupported && groupOrder.length > 0"
+                  :sections="groupOrder"
+                  :current="currentLetter"
+                  :label="sectionLabel"
                   @pick="scrollToLetter"
                 />
               </template>
@@ -1177,7 +1216,12 @@ defineExpose({
           <RLetterHeading
             v-if="itemKind(item as GalleryItem) === 'letter-header'"
             role="rowheader"
-            :label="asLetterHeader(item as GalleryItem).letter"
+            :class="{ 'r-shell__section-heading': sectionsSupported }"
+            :label="
+              sectionsSupported
+                ? sectionLabel(asLetterHeader(item as GalleryItem).letter)
+                : asLetterHeader(item as GalleryItem).letter
+            "
           />
 
           <div
@@ -1283,6 +1327,7 @@ defineExpose({
       v-if="toolbarPosition === 'floating'"
       class="r-shell__floating"
       :group-by="groupBy"
+      :group-by-items="groupByItems"
       :layout="layout"
       :position="toolbarPosition"
       :sort-dir="orderDir"
@@ -1304,6 +1349,13 @@ defineExpose({
           :available="availableLetters"
           :current="currentLetter"
           :direction="orderDir"
+          @pick="scrollToLetter"
+        />
+        <SectionJumpMenu
+          v-else-if="sectionsSupported && groupOrder.length > 0"
+          :sections="groupOrder"
+          :current="currentLetter"
+          :label="sectionLabel"
           @pick="scrollToLetter"
         />
       </template>
@@ -1419,6 +1471,11 @@ html[data-bp~="md-and-up"] .r-shell__list-header {
 
 /* Card reveal animation (.r-card-fade) lives in global.css, shared
    with the Home dashboard rows. */
+
+/* Section labels keep their spelling: a platform name, a unit like "h". */
+.r-shell__item .r-shell__section-heading {
+  text-transform: none;
+}
 
 .r-shell__empty {
   padding: var(--r-space-6) 0;
