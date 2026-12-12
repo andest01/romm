@@ -42,6 +42,7 @@ const INITIAL_FOCUS = [".r-menu-item--active", ".r-menu-item"];
         surface
         icon="mdi-format-list-group"
         rounded="circle"
+        class="section-jump__btn"
         :aria-label="t('gallery.jump-to-section')"
         :title="t('gallery.jump-to-section')"
       />
@@ -57,3 +58,9 @@ const INITIAL_FOCUS = [".r-menu-item--active", ".r-menu-item"];
     />
   </RMenu>
 </template>
+
+<style scoped>
+.section-jump__btn {
+  flex: none;
+}
+</style>
