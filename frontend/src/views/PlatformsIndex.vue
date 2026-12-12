@@ -24,6 +24,7 @@ import GalleryToolbar, {
   type GroupByItem,
   type SegmentFilter,
 } from "@/components/Gallery/GalleryToolbar.vue";
+import { sharedGroupByItems } from "@/components/Gallery/groupByItems";
 import PlatformFilterDrawer, {
   type PlatformFacet,
 } from "@/components/Platforms/PlatformFilterDrawer.vue";
@@ -217,44 +218,37 @@ function compareBy(
 // Toolbar group-by items: order = visual order in the segmented
 // slider (28×28 each, so 5 items still fits the toolbar comfortably on
 // desktop). Tooltips ride on `title`.
-const platformGroupByItems = computed<GroupByItem[]>(() => [
-  {
-    id: "none",
-    icon: "mdi-view-agenda-outline",
-    ariaLabel: t("gallery.view-flat"),
-    title: t("gallery.view-flat"),
-  },
-  {
-    id: "letter",
-    icon: "mdi-alphabetical-variant",
-    ariaLabel: t("gallery.view-grouped"),
-    title: t("gallery.view-grouped"),
-  },
-  {
-    id: "family",
-    icon: "mdi-family-tree",
-    ariaLabel: t("platform.group-by-family"),
-    title: t("platform.group-by-family"),
-  },
-  {
-    id: "category",
-    icon: "mdi-shape-outline",
-    ariaLabel: t("platform.group-by-category"),
-    title: t("platform.group-by-category"),
-  },
-  {
-    id: "generation",
-    icon: "mdi-numeric",
-    ariaLabel: t("platform.group-by-generation"),
-    title: t("platform.group-by-generation"),
-  },
-  {
-    id: "playable",
-    icon: "mdi-play-circle-outline",
-    ariaLabel: t("platform.group-by-playable"),
-    title: t("platform.group-by-playable"),
-  },
-]);
+const platformGroupByItems = computed<GroupByItem[]>(() => {
+  const { flat, letters } = sharedGroupByItems(t);
+  return [
+    flat,
+    letters,
+    {
+      id: "family",
+      icon: "mdi-family-tree",
+      ariaLabel: t("platform.group-by-family"),
+      title: t("platform.group-by-family"),
+    },
+    {
+      id: "category",
+      icon: "mdi-shape-outline",
+      ariaLabel: t("platform.group-by-category"),
+      title: t("platform.group-by-category"),
+    },
+    {
+      id: "generation",
+      icon: "mdi-numeric",
+      ariaLabel: t("platform.group-by-generation"),
+      title: t("platform.group-by-generation"),
+    },
+    {
+      id: "playable",
+      icon: "mdi-play-circle-outline",
+      ariaLabel: t("platform.group-by-playable"),
+      title: t("platform.group-by-playable"),
+    },
+  ];
+});
 
 // Single segmented cluster left of the view controls, mirrored into the
 // kebab menu on narrow viewports by GalleryToolbar.

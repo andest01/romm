@@ -48,6 +48,7 @@ import GameListRow from "@/components/Gallery/GameListRow.vue";
 import GameListSkeletonRow from "@/components/Gallery/GameListSkeletonRow.vue";
 import SectionJumpMenu from "@/components/Gallery/SectionJumpMenu.vue";
 import SelectionBar from "@/components/Gallery/SelectionBar.vue";
+import { sharedGroupByItems } from "@/components/Gallery/groupByItems";
 import {
   getListColumns,
   getListMinWidth,
@@ -393,24 +394,11 @@ function sectionLabel(section: string): string {
   return section === UNKNOWN_SECTION ? t("gallery.section-unknown") : section;
 }
 // Empty keeps the toolbar's flat / letter pair.
-const groupByItems = computed<GroupByItem[]>(() =>
-  sectionsSupported.value
-    ? [
-        {
-          id: "none",
-          icon: "mdi-view-agenda-outline",
-          ariaLabel: t("gallery.view-flat"),
-          title: t("gallery.view-flat"),
-        },
-        {
-          id: "letter",
-          icon: "mdi-format-list-group",
-          ariaLabel: t("gallery.view-sections"),
-          title: t("gallery.view-sections"),
-        },
-      ]
-    : [],
-);
+const groupByItems = computed<GroupByItem[]>(() => {
+  if (!sectionsSupported.value) return [];
+  const { flat, sections } = sharedGroupByItems(t);
+  return [flat, sections];
+});
 // Card-art width reference (matches GameCard's `--r-card-art-w`); sets the
 // fixed card HEIGHT (a 2/3 cover at this width). Real width follows the ratio.
 const CARD_GAP_PX = 12;
