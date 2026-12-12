@@ -173,7 +173,7 @@ function normaliseBackendLetter(raw: string): string {
   return "@";
 }
 
-interface LetterRange {
+export interface LetterRange {
   letter: string;
   start: number;
   end: number; // exclusive
@@ -521,6 +521,10 @@ export function useGalleryVirtualItems(opts: Options) {
   const groupOrder = computed<string[]>(() =>
     letterRanges.value.map((r) => r.letter),
   );
+  // The same groups with the positions they span, for the section scrubber.
+  const groupRanges = computed<readonly LetterRange[]>(
+    () => letterRanges.value,
+  );
 
   // letter → index in virtualItems for scroll-to-letter.
   const letterToIndex = computed<Map<string, number>>(() => {
@@ -573,6 +577,7 @@ export function useGalleryVirtualItems(opts: Options) {
     letterToIndex,
     availableLetters,
     groupOrder,
+    groupRanges,
     getItemHeight,
     ALPHABET,
   };

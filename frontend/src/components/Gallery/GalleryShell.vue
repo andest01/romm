@@ -27,6 +27,7 @@ import {
 } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import {
+  type ComponentPublicInstance,
   computed,
   nextTick,
   onBeforeUnmount,
@@ -47,6 +48,7 @@ import GameListHeader from "@/components/Gallery/GameListHeader.vue";
 import GameListRow from "@/components/Gallery/GameListRow.vue";
 import GameListSkeletonRow from "@/components/Gallery/GameListSkeletonRow.vue";
 import SectionJumpMenu from "@/components/Gallery/SectionJumpMenu.vue";
+import SectionStrip from "@/components/Gallery/SectionStrip.vue";
 import SelectionBar from "@/components/Gallery/SelectionBar.vue";
 import { sharedGroupByItems } from "@/components/Gallery/groupByItems";
 import {
@@ -500,6 +502,7 @@ const {
   letterToIndex,
   availableLetters,
   groupOrder,
+  groupRanges,
   getItemHeight,
 } = useGalleryVirtualItems({
   layout,
@@ -521,9 +524,14 @@ const {
   listSettledDetail: listExpansion.settledPanelHeight,
   fallbackRatio: coverAspectRatio,
 });
-const sectionMenuVisible = computed(
+// Like letters: a strip on desktop, a toolbar menu on phones and tablets.
+const hasSections = computed(
   () => sectionsSupported.value && groupOrder.value.length > 0,
 );
+const sectionStripVisible = computed(
+  () => !smAndDown.value && hasSections.value,
+);
+const sectionMenuVisible = computed(() => smAndDown.value && hasSections.value);
 
 // Where the open row sits in the packed list. Recomputed when a row opens or
 // the list re-packs, never on the animation's frames.
@@ -565,7 +573,12 @@ const listHeaderPinned = computed(() =>
 // animation, or else a style write on the strip alone.
 const supportsScrollTimeline =
   typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
-const stripRef = ref<InstanceType<typeof AlphaStrip> | null>(null);
+const stripRef = ref<ComponentPublicInstance | null>(null);
+// The section scrubber starts below the floating dock, which covers its top.
+const floatingDock = ref<ComponentPublicInstance | null>(null);
+const { height: floatingDockHeight } = useElementSize(
+  () => floatingDock.value?.$el as HTMLElement | undefined,
+);
 if (!supportsScrollTimeline) {
   const stripShift = computed(() =>
     Math.max(0, pinDistance.value - scrollTopNow.value),
@@ -1061,10 +1074,11 @@ defineExpose({
     :class="{
       'r-shell--list': layout === 'list',
       'r-shell--floating': toolbarPosition === 'floating',
-      'r-shell--no-strip': !stripVisible,
+      'r-shell--no-strip': !stripVisible && !sectionStripVisible,
     }"
     :style="{
       '--r-shell-toolbar-h': `${toolbarHeight}px`,
+      '--r-shell-floating-h': `${floatingDockHeight}px`,
       '--r-shell-pin-distance': `${pinDistance}px`,
       '--r-cover-ratio': coverAspectRatio,
       '--r-list-min-w': `${listMinWidth}px`,
@@ -1293,8 +1307,8 @@ defineExpose({
       </template>
     </RVirtualScroller>
 
-    <!-- ALPHASTRIP: A-Z jump column on the right edge of the section.
-         Phones and tablets jump from the toolbar instead (AlphaJumpMenu). -->
+    <!-- JUMP STRIP: the A-Z column, or the section scrubber for the other
+         sorts, on the right edge. Phones and tablets jump from the toolbar. -->
     <AlphaStrip
       v-if="stripVisible"
       ref="stripRef"
@@ -1303,6 +1317,17 @@ defineExpose({
       :current="currentLetter"
       :visible="visibleLettersSet"
       :direction="orderDir"
+      @pick="scrollToLetter"
+    />
+    <SectionStrip
+      v-else-if="sectionStripVisible"
+      ref="stripRef"
+      class="r-shell__strip"
+      :ranges="groupRanges"
+      :total="galleryRoms.total"
+      :current="currentLetter"
+      :visible="visibleLettersSet"
+      :label="sectionLabel"
       @pick="scrollToLetter"
     />
 
@@ -1319,6 +1344,7 @@ defineExpose({
          the in-scroller header dock above. -->
     <GalleryToolbar
       v-if="toolbarPosition === 'floating'"
+      ref="floatingDock"
       class="r-shell__floating"
       :group-by="groupBy"
       :group-by-items="groupByItems"
@@ -1526,6 +1552,10 @@ html[data-bp~="md-and-up"] .r-shell__list-header {
 /* The floating dock sits over the strip's top; centre the letters clear of it. */
 .r-shell--floating .r-shell__strip {
   justify-content: safe center;
+}
+/* The section scrubber fills the column, so it starts below the dock. */
+.r-shell--floating .r-shell__strip.section-strip {
+  padding-top: calc(var(--r-shell-floating-h) + 14px + var(--r-space-3));
 }
 /* Shifted down, the strip's end runs below the viewport by the same amount;
    this spacer keeps its last letters scrollable into view. */
