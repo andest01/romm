@@ -19,7 +19,7 @@ _EPOCH_DAY_NUMBER = 719_528
 
 
 class _Bands(NamedTuple):
-    # Ascending exclusive upper bounds, with one more label than edges.
+    # Edges are ascending exclusive upper bounds, and labels have one more entry.
     edges: tuple[int, ...]
     labels: tuple[str, ...]
 
@@ -50,7 +50,7 @@ BUCKETED_SORT_KEYS: frozenset[str] = frozenset(
 
 
 class SortBucket(NamedTuple):
-    # Never decreases along the sort, so each bucket is one contiguous run.
+    # The expression never decreases along the sort, so each bucket is one run.
     expression: ColumnElement[Any]
     label: Callable[[Any], str]
 
@@ -61,7 +61,7 @@ def _pg_year(moment: ColumnElement[Any]) -> ColumnElement[int]:
 
 
 def _utc_year(timestamp: Any) -> ColumnElement[int]:
-    # MariaDB returns the UTC clock time RomM wrote, PostgreSQL the session's zone.
+    # MariaDB returns the UTC time RomM wrote, while PostgreSQL uses the session zone.
     return DialectCase(
         postgresql=_pg_year(func.timezone("UTC", timestamp)),
         mysql=func.year(timestamp),

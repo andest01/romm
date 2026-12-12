@@ -123,9 +123,8 @@ interface Options {
    * lowercase / digits: `availableLetters` and the row letter sets
    * normalise to AlphaStrip's bucket shape. */
   charIndex: Ref<Record<string, number>> | ComputedRef<Record<string, number>>;
-  /** True when `charIndex` holds section labels (a year, a platform) instead
-   *  of first letters. Labels are kept as sent rather than folded into A–Z;
-   *  the rest of this composable still calls each group a "letter". */
+  /** True when `charIndex` holds section labels (a year, a platform) kept as
+   *  sent. The rest of this composable still calls each group a "letter". */
   sections?: Ref<boolean> | ComputedRef<boolean>;
   /** Current column count for grid modes (responsive). */
   columns: Ref<number> | ComputedRef<number>;
@@ -473,7 +472,7 @@ export function useGalleryVirtualItems(opts: Options) {
     // A sort without groups gets no server char index, so grouping would have
     // no headers to build and would render nothing.
     if (opts.groupBy.value === "letter" && ranges.length > 0) {
-      // Header + own flow-packed rows per group (rows restart per group).
+      // Each group gets a header and its own flow-packed rows.
       for (const range of ranges) {
         items.push(shareHeader(range.letter));
         for (const row of packFlowRows(

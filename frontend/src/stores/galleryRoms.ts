@@ -67,10 +67,8 @@ export function isGalleryOrderKey(value: string): value is GalleryOrderKey {
   return (GALLERY_ORDER_KEYS as readonly string[]).includes(value);
 }
 
-/** The keys whose `char_index` holds first letters. The other keys group by
- * platform, year or range, which the gallery shows as labelled sections.
- * Listed rather than read off `charIndex`, which an unfetched gallery leaves
- * empty. */
+/** The keys whose `char_index` holds first letters, listed here because an
+ * unfetched gallery leaves `charIndex` empty. Other keys group into sections. */
 const LEXICAL_ORDER_KEYS: ReadonlySet<string> = new Set(["name", "fs_name"]);
 
 /** The `char_index` key the backend files roms without a sort value under. */

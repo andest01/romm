@@ -2190,8 +2190,8 @@ class DBRomsHandler(DBBaseHandler):
         """Build the statement for each tile's ID and group value, in gallery order.
 
         Returns:
-            Rows of ID and the bucket value, or without a bucket the first letter,
-            plus the letter's collation weight on MariaDB.
+            Rows of the ID and the bucket value. Without a bucket, a row holds the
+            first letter instead, plus its collation weight on MariaDB.
         """
         if bucket is not None:
             return query.with_only_columns(Rom.id, bucket.expression)
@@ -2272,9 +2272,9 @@ class DBRomsHandler(DBBaseHandler):
             filter_kwargs: the rest of `filter_roms`'s arguments.
 
         Returns:
-            The IDs when `with_ids`. The groups in gallery order when `with_groups`,
-            unless search relevance leads: first letters for a text sort,
-            `sort_bucket`'s groups for the other sorts it knows.
+            The IDs when `with_ids` is set, and the groups in gallery order when
+            `with_groups` is set. A text sort groups by first letter and the other
+            sorts by `sort_bucket`. There are no groups when search relevance leads.
         """
         bucketed = sort_key.column.key in BUCKETED_SORT_KEYS
         with_groups = (
@@ -2376,14 +2376,14 @@ class DBRomsHandler(DBBaseHandler):
         """Return each group's label and first position along `rows`, in order.
 
         Args:
-            rows: `_gallery_index_rows` results, None for a tile the query lost.
+            rows: `_gallery_index_rows` results, with None for a tile the query lost.
             bucket: the grouping those rows carry, or None for first letters.
         """
         if bucket is not None:
             lost = object()
             values = [lost if row is None else row[1] for row in rows]
-            # Built from the end, so each value keeps its first position. This
-            # stays out of a Python loop over every tile.
+            # Building the map from the end keeps each value's first position
+            # without a Python loop over every tile.
             first = dict(
                 zip(reversed(values), range(len(values) - 1, -1, -1), strict=True)
             )
@@ -2417,7 +2417,7 @@ class DBRomsHandler(DBBaseHandler):
         descending: bool,
         session: Session,
     ) -> list[tuple[str, int]]:
-        """`_group_starts` from a count per bucket, without reading every tile."""
+        """Like `_group_starts`, but from a count per bucket instead of every tile."""
         # Grouping a subquery's column keeps the expression's binds in one place,
         # which PostgreSQL needs to match SELECT against GROUP BY.
         values = (

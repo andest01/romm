@@ -22,7 +22,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-// Opened from a keyboard or pad, start on the section on screen.
+// When opened from a keyboard or gamepad, focus starts on the section on screen.
 const INITIAL_FOCUS = [".r-menu-item--active", ".r-menu-item"];
 </script>
 
