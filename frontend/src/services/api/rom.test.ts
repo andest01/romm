@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import romApi, { type UpdateRom } from "@/services/api/rom";
 import storeUpload from "@/stores/upload";
 
@@ -190,9 +190,6 @@ describe("getRoms sort groups", () => {
     get.mockResolvedValue({ data: {} });
     // Five hours behind UTC, as in New York.
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(300);
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   async function sentParams(
