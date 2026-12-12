@@ -589,7 +589,7 @@ class CustomLimitOffsetPage[T: PydanticBaseModel](LimitOffsetPage[T]):
     total: int | None = Field(ge=0)  # type: ignore[assignment]
     """The number of roms across all pages. Null when `with_total` is false, unless `with_rom_id_index` is true."""
     char_index: dict[str, int]
-    """For each group of the sort, the position in the full result where it begins. A text sort groups by first letter, other sorts by platform, year, value or range. Empty when `with_char_index` is false, the sort has no groups, or a search ranks by relevance."""
+    """For each group of the sort, in gallery order, the position in the full result where it begins. A text sort groups by first letter, other sorts by platform, year, value or range. Empty when `with_char_index` is false, the sort has no groups, or a search ranks by relevance."""
     rom_id_index: list[int]
     """The IDs of every matching rom, in order. Empty when `with_rom_id_index` is false."""
 
@@ -653,7 +653,8 @@ def get_roms(
                 "Whether to return `char_index`: a map from each group of the"
                 " sort to the position in the full result where it starts, for a"
                 ' jump bar. `{"A": 0, "B": 38}` means the first rom starting with'
-                " B is at position 38. Text sorts group by first letter."
+                " B is at position 38. Groups are listed in gallery order, and the"
+                " years are in UTC. Text sorts group by first letter."
                 " `platform_id` groups by platform name. `created_at`,"
                 " `updated_at`, `last_played` and `first_release_date` group by"
                 " year. `rating` and `difficulty` group by value."
@@ -957,7 +958,7 @@ def get_roms(
         unfiltered_query,
         filters,
         with_ids=read_ids,
-        with_letters=with_char_index,
+        with_groups=with_char_index,
         # Only an index request builds the cached list.
         cache_key=sidecar_cache_key if read_ids == with_rom_id_index else None,
         **filter_kwargs,

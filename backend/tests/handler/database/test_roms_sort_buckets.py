@@ -4,10 +4,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from tests.factories import make_platform, make_rom
 
 from handler.auth.rom_visibility import UNRESTRICTED
 from handler.database import db_rom_handler
+from handler.database.base_handler import sync_session
 from handler.database.rom_filters import RomFilterParams
 from models.platform import Platform
 from models.user import User
@@ -20,6 +23,7 @@ def _index(
     grouped: bool = False,
     user_id: int | None = None,
     with_ids: bool = True,
+    session: Session | None = None,
 ) -> tuple[list[int], list[tuple[str, int]]]:
     filters = RomFilterParams(group_by_meta_id=grouped)
     unfiltered, sort_key = db_rom_handler.get_roms_query(
@@ -35,6 +39,8 @@ def _index(
     query = db_rom_handler.filter_roms(
         query=unfiltered, filters=filters, include_related=False, **kwargs
     )
+    if session is not None:
+        kwargs["session"] = session
     return db_rom_handler.get_gallery_index(
         query, unfiltered, filters, with_ids=with_ids, **kwargs
     )
@@ -168,7 +174,65 @@ def test_early_release_years_split_at_midnight_utc(
 def test_ratings_group_in_tens(library: User) -> None:
     _, groups = _index("average_rating", order_dir="desc")
 
-    assert dict(groups) == {"90+": 0, "60–69": 1, "Unknown": 3}
+    assert groups == [("90+", 0), ("60–70", 1), ("Unknown", 3)]
+
+
+@pytest.mark.parametrize("with_ids", [True, False])
+def test_groups_follow_a_descending_sort(library: User, with_ids: bool) -> None:
+    _, groups = _index("first_release_date", order_dir="desc", with_ids=with_ids)
+
+    assert groups == [("1992", 0), ("1975", 2), ("Unknown", 3)]
+
+
+@pytest.mark.parametrize("with_ids", [True, False])
+def test_timestamp_years_split_at_midnight_utc(
+    platform: Platform, with_ids: bool
+) -> None:
+    for position, moment in enumerate(
+        (datetime(2025, 12, 31, 23, tzinfo=UTC), datetime(2026, 1, 1, 3, tzinfo=UTC))
+    ):
+        make_rom(platform, f"game {position}", created_at=moment)
+
+    with sync_session.begin() as session:
+        # PostgreSQL reads a timestamptz in the session's zone, five hours behind
+        # here. MariaDB returns the clock time RomM wrote, so its zone stays.
+        postgresql = session.get_bind().dialect.name == "postgresql"
+        if postgresql:
+            session.execute(text("SET LOCAL TIME ZONE '-05:00'"))
+        _, groups = _index("created_at", with_ids=with_ids, session=session)
+
+    assert groups == [("2025", 0), ("2026", 1)]
+
+
+@pytest.mark.parametrize("order_dir", ["asc", "desc"])
+@pytest.mark.parametrize("with_ids", [True, False])
+def test_grouped_siblings_take_their_group_value(
+    platform: Platform, admin_user: User, order_dir: str, with_ids: bool
+) -> None:
+    # The first two share a game, so they show as one tile.
+    for name, igdb_id, year in (
+        ("Alpha (USA)", 1, 2019),
+        ("Alpha (Europe)", 1, 2023),
+        ("Beta", 2, 2021),
+    ):
+        rom = make_rom(platform, name, igdb_id=igdb_id)
+        rom_user = db_rom_handler.add_rom_user(rom.id, admin_user.id)
+        db_rom_handler.update_rom_user(
+            rom_user.id, {"last_played": datetime(year, 6, 1, tzinfo=UTC)}
+        )
+
+    _, groups = _index(
+        "last_played",
+        order_dir=order_dir,
+        grouped=True,
+        user_id=admin_user.id,
+        with_ids=with_ids,
+    )
+
+    expected = [("2019", 0), ("2021", 1)]
+    if order_dir == "desc":
+        expected = [("2023", 0), ("2021", 1)]
+    assert groups == expected
 
 
 @pytest.mark.parametrize("with_ids", [True, False])

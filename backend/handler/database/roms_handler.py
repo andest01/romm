@@ -2042,15 +2042,19 @@ class DBRomsHandler(DBBaseHandler):
                     ),
                     else_=group_subquery.c.group_sort_value,
                 )
-                query = query.execution_options(
-                    **{_GROUP_SORT_COLUMN_OPTION: group_sort_value}
-                ).order_by(None).order_by(
-                    *self._gallery_order_clauses(
-                        order_by=order_by,
-                        order_dir=order_dir,
-                        sort_column=group_sort_value,
-                        nulls_last=sort_key.nullable,
-                        search_term=filters.search_term,
+                query = (
+                    query.execution_options(
+                        **{_GROUP_SORT_COLUMN_OPTION: group_sort_value}
+                    )
+                    .order_by(None)
+                    .order_by(
+                        *self._gallery_order_clauses(
+                            order_by=order_by,
+                            order_dir=order_dir,
+                            sort_column=group_sort_value,
+                            nulls_last=sort_key.nullable,
+                            search_term=filters.search_term,
+                        )
                     )
                 )
             else:
@@ -2255,7 +2259,7 @@ class DBRomsHandler(DBBaseHandler):
         order_by: str,
         visibility: RomVisibilityFilter,
         with_ids: bool = True,
-        with_letters: bool = True,
+        with_groups: bool = True,
         cache_key: str | None = None,
         session: Session = INJECTED_SESSION,
         **filter_kwargs: Any,
@@ -2268,17 +2272,17 @@ class DBRomsHandler(DBBaseHandler):
             filter_kwargs: the rest of `filter_roms`'s arguments.
 
         Returns:
-            The IDs when `with_ids`. The groups when `with_letters`, unless search
-            relevance leads: first letters for a text sort, `sort_bucket`'s groups
-            for the other sorts it knows.
+            The IDs when `with_ids`. The groups in gallery order when `with_groups`,
+            unless search relevance leads: first letters for a text sort,
+            `sort_bucket`'s groups for the other sorts it knows.
         """
         bucketed = sort_key.column.key in BUCKETED_SORT_KEYS
-        with_letters = (
-            with_letters
+        with_groups = (
+            with_groups
             and (bucketed or _is_lexical(sort_key.column))
             and not self._search_relevance_leads(order_by, filters.search_term)
         )
-        if not with_letters:
+        if not with_groups:
             if not with_ids:
                 return [], []
             ids = self.get_rom_id_index(
@@ -2290,22 +2294,22 @@ class DBRomsHandler(DBBaseHandler):
         if cache_key:
             version = _filter_values_cache_version()
             id_key = _rom_id_index_redis_key(cache_key, version)
-            letter_key = _char_index_redis_key(cache_key, version)
+            group_key = _char_index_redis_key(cache_key, version)
             with sync_cache.pipeline(transaction=False) as pipe:
-                pipe.get(letter_key)
+                pipe.get(group_key)
                 pipe.lrange(id_key, 0, -1)
-                cached_letters, raw_ids = pipe.execute()
+                cached_groups, raw_ids = pipe.execute()
             cached_ids = [int(rom_id) for rom_id in raw_ids]
-            # An index request rebuilds letters cached without their id list.
-            if cached_letters is not None and (cached_ids or not with_ids):
-                return cached_ids if with_ids else [], json.loads(cached_letters)
+            # An index request rebuilds groups cached without their id list.
+            if cached_groups is not None and (cached_ids or not with_ids):
+                return cached_ids if with_ids else [], json.loads(cached_groups)
 
         bucket = (
             self._gallery_bucket(query, sort_key, session=session) if bucketed else None
         )
         ids = []
         if bucket is not None and not with_ids and not cached_ids:
-            letters = self._count_bucket_starts(
+            groups = self._count_bucket_starts(
                 query,
                 bucket,
                 descending=filter_kwargs.get("order_dir") == "desc",
@@ -2326,17 +2330,17 @@ class DBRomsHandler(DBBaseHandler):
             fetched: Sequence[Any] = session.execute(rows).all()
             ids = [row[0] for row in fetched]
             if cached_ids:
-                # Pages read the cached id list, so the letters are placed along it.
+                # Pages read the cached id list, so the groups are placed along it.
                 by_id = {row[0]: row for row in fetched}
                 fetched = [by_id.get(rom_id) for rom_id in cached_ids]
-            letters = self._group_starts(fetched, bucket)
+            groups = self._group_starts(fetched, bucket)
 
         if cache_key:
             # Only an index request builds the id list that pages read.
             if with_ids and not cached_ids:
                 _store_versioned_id_list(id_key, version, ids)
-            _store_versioned_cache(letter_key, version, letters)
-        return (cached_ids or ids) if with_ids else [], letters
+            _store_versioned_cache(group_key, version, groups)
+        return (cached_ids or ids) if with_ids else [], groups
 
     def _gallery_bucket(
         self, query: RomSelect, sort_key: _GallerySortKey, *, session: Session
@@ -2359,7 +2363,7 @@ class DBRomsHandler(DBBaseHandler):
     def _group_starts(
         rows: Sequence[Any], bucket: SortBucket | None
     ) -> list[tuple[str, int]]:
-        """Return each group's label and first position along `rows`.
+        """Return each group's label and first position along `rows`, in order.
 
         Args:
             rows: `_gallery_index_rows` results, None for a tile the query lost.
@@ -2376,10 +2380,8 @@ class DBRomsHandler(DBBaseHandler):
             first.pop(lost, None)
             # Two platforms can share a name, and the first position wins.
             labelled: dict[str, int] = {}
-            for label, start in sorted(
-                (bucket.label(value), start) for value, start in first.items()
-            ):
-                labelled.setdefault(label, start)
+            for value, start in sorted(first.items(), key=lambda item: item[1]):
+                labelled.setdefault(bucket.label(value), start)
             return list(labelled.items())
 
         # Maps each letter group to its label and first position.
@@ -2398,7 +2400,7 @@ class DBRomsHandler(DBBaseHandler):
                 # The lowest spelling labels the group, so a plain letter covers
                 # its accented forms.
                 starts[group] = (letter, found[1])
-        return sorted(starts.values())
+        return sorted(starts.values(), key=lambda group: group[1])
 
     @staticmethod
     def _count_bucket_starts(
@@ -2426,7 +2428,7 @@ class DBRomsHandler(DBBaseHandler):
         for value, count in session.execute(counts).all():
             labelled.setdefault(bucket.label(value), offset)
             offset += count
-        return sorted(labelled.items())
+        return list(labelled.items())
 
     def _search_relevance_leads(self, order_by: str, search_term: str | None) -> bool:
         """Whether a gallery query orders by search relevance ahead of its sort key."""

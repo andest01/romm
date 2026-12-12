@@ -19,7 +19,7 @@ _EPOCH_DAY_NUMBER = 719_528
 
 
 class _Bands(NamedTuple):
-    # Ascending upper bounds, with one more label than edges.
+    # Ascending exclusive upper bounds, with one more label than edges.
     edges: tuple[int, ...]
     labels: tuple[str, ...]
 
@@ -32,7 +32,7 @@ _BANDS: dict[str, _Bands] = {
     # Ratings run to 100, so tens keep the jump bar short.
     "generated_average_rating": _Bands(
         tuple(range(10, 100, 10)),
-        ("<10", *(f"{low}–{low + 9}" for low in range(10, 90, 10)), "90+"),
+        ("<10", *(f"{low}–{low + 10}" for low in range(10, 90, 10)), "90+"),
     ),
     "generated_hltb_main_story": _Bands(
         (5 * _HOUR, 10 * _HOUR, 20 * _HOUR, 40 * _HOUR),
@@ -61,7 +61,7 @@ def _pg_year(moment: ColumnElement[Any]) -> ColumnElement[int]:
 
 
 def _utc_year(timestamp: Any) -> ColumnElement[int]:
-    # PostgreSQL reads a timestamptz in the session's zone, MariaDB stores UTC.
+    # MariaDB returns the UTC clock time RomM wrote, PostgreSQL the session's zone.
     return DialectCase(
         postgresql=_pg_year(func.timezone("UTC", timestamp)),
         mysql=func.year(timestamp),
@@ -75,7 +75,7 @@ def _epoch_ms_year(milliseconds: Any) -> ColumnElement[int]:
         str(_EPOCH_DAY_NUMBER * _MS_PER_DAY), BigInteger
     )
     per_day = literal_column(str(_MS_PER_DAY), Integer)
-    # The precedence of division, so the sum is parenthesised.
+    # Division binds tighter than `+`, so the sum is parenthesised.
     pg_days = since_year_zero.op("/", precedence=8)(per_day)
     maria_days = since_year_zero.op("DIV", precedence=8)(per_day)
     return DialectCase(

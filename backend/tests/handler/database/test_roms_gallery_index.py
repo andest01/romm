@@ -235,7 +235,7 @@ def test_letters_follow_a_cached_id_list(platform: Platform) -> None:
     ids, letters = _index(RomFilterParams(group_by_meta_id=True), cache_key="follow")
 
     assert ids == [second.id, first.id]
-    assert letters == [("a", 1), ("b", 0)]
+    assert letters == [("b", 0), ("a", 1)]
 
 
 def test_identical_copies_group_under_the_lowest_id(platform: Platform) -> None:
