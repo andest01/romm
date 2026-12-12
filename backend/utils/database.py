@@ -30,7 +30,7 @@ def get_db_url() -> sa.URL:
     if ROMM_DB_DRIVER == "mariadb":
         driver = "mariadb+mariadbconnector"
     elif ROMM_DB_DRIVER == "mysql":
-        driver = "mysql+mysqlconnector"
+        driver = "mysql+pymysql"
     elif ROMM_DB_DRIVER == "postgresql":
         driver = "postgresql+psycopg"
     else:
@@ -192,6 +192,11 @@ def is_mariadb(conn: DatabaseBind) -> bool:
     return conn.engine.name == "mariadb"
 
 
+def is_mysql_server(dialect: sa.Dialect) -> bool:
+    """Whether the server is MySQL itself, not MariaDB reached through the mysql driver."""
+    return dialect.name == "mysql" and not getattr(dialect, "is_mariadb", False)
+
+
 # Queries use JSON_OVERLAPS (MariaDB 10.9, MySQL 8.0.17); 10.11 is the oldest
 # MariaDB LTS still receiving fixes.
 MIN_MARIADB_VERSION = (10, 11)
@@ -285,6 +290,27 @@ def has_column(conn: sa.Connection, table: str, column: str) -> bool:
     return column in column_names(conn, table)
 
 
+def column_collation(conn: sa.Connection, table: str, column: str) -> str | None:
+    """Return a column's stored collation, or None on PostgreSQL."""
+    if is_postgresql(conn):
+        return None
+    return conn.execute(
+        sa.text(
+            "SELECT COLLATION_NAME FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table "
+            "AND COLUMN_NAME = :column"
+        ),
+        {"table": table, "column": column},
+    ).scalar()
+
+
+def devices_id_collation(conn: sa.Connection) -> str | None:
+    """Return the collation a column referencing `devices.id` must share."""
+    # Tables created under different server defaults can carry different collations,
+    # since MariaDB 11.6+ defaults utf8mb4 to uca1400.
+    return column_collation(conn, "devices", "id")
+
+
 def full_path_digest_sql(conn: sa.Connection) -> str:
     """`models.rom.compute_full_path_hash` spelled in SQL, for 0126's backfill.
 
@@ -337,6 +363,14 @@ def day_of_year_ranges(
         ranges.append((start, start + MS_PER_DAY))
 
     return ranges
+
+
+def year_range_ms(year: int) -> tuple[int, int]:
+    """The half-open epoch-millisecond range covering `year` in UTC."""
+    start = (date(year, 1, 1) - _EPOCH).days * MS_PER_DAY
+    # Counts from Dec 31 plus one day, since `date` cannot hold Jan 1 of year 10000.
+    end = ((date(year, 12, 31) - _EPOCH).days + 1) * MS_PER_DAY
+    return start, end
 
 
 def release_day_ranges(

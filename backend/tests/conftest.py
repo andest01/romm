@@ -53,6 +53,7 @@ from handler.database import (
     db_user_handler,
 )
 from handler.database.base_handler import sync_engine
+from handler.metadata.launchbox_handler.types import LAUNCHBOX_METADATA_STORE
 from logger.formatter import SENSITIVE_KEYS
 from models import load_all_models
 from models.assets import MemoryCard, MemoryCardVersion
@@ -61,7 +62,9 @@ from models.permission import PermissionGroup, PermissionGroupGrant, SystemGroup
 from models.platform import Platform
 from models.rom import Rom, RomFile
 from models.user import Role, User
-from utils.database import get_db_url
+from tasks.scheduled.update_switch_titledb import SWITCH_TITLEDB_STORE
+from utils import alembic_mysql  # noqa: F401  registers the MySQL Server DDL
+from utils.database import get_db_url, is_mysql_server
 
 engine = create_engine(get_db_url(), pool_pre_ping=True)
 session = sessionmaker(bind=engine, expire_on_commit=False)
@@ -172,6 +175,15 @@ def raise_on_response_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(response_validation, "RAISE_ON_MISMATCH", True)
 
 
+@pytest.fixture(autouse=True)
+def metadata_dump_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Point the metadata dump stores at an empty folder of the test's own."""
+    directory = tmp_path / "metadata"
+    for store in (LAUNCHBOX_METADATA_STORE, SWITCH_TITLEDB_STORE):
+        monkeypatch.setattr(store, "directory", directory)
+    return directory
+
+
 @pytest.fixture
 def lenient(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Production mode: mismatches log to the returned mock instead of raising."""
@@ -237,8 +249,12 @@ def _copy_schema(conn: Connection, source: str, target: str) -> None:
     ]
     conn.exec_driver_sql(f"USE `{target}`")
 
+    def run_ddl(ddl: str) -> None:
+        # PyMySQL %-formats any statement it gets parameters for, even empty ones.
+        conn.exec_driver_sql(ddl, execution_options={"no_parameters": True})
+
     def copy_table(table: str, ddl: str) -> None:
-        conn.exec_driver_sql(ddl)
+        run_ddl(ddl)
         cols = ", ".join(columns[table])
         conn.exec_driver_sql(
             f"INSERT INTO `{table}` ({cols}) SELECT {cols} FROM `{source}`.`{table}`"
@@ -256,14 +272,14 @@ def _copy_schema(conn: Connection, source: str, target: str) -> None:
         failed = []
         for ddl in pending:
             try:
-                conn.exec_driver_sql(ddl)
+                run_ddl(ddl)
             except DBAPIError:
                 failed.append(ddl)
         if len(failed) == len(pending):
-            conn.exec_driver_sql(failed[0])
+            run_ddl(failed[0])
         pending = failed
     for ddl in trigger_ddl:
-        conn.exec_driver_sql(ddl)
+        run_ddl(ddl)
     copy_table("alembic_version", version_ddl)
     conn.commit()
 
@@ -476,6 +492,16 @@ def executed_statements() -> Iterator[list[str]]:
     """Every statement the sync engine runs while the fixture is active."""
     with _capture_statements(sync_engine) as statements:
         yield statements
+
+
+@pytest.fixture
+def xfail_on_mysql_fulltext_trigger_bug(request: pytest.FixtureRequest) -> None:
+    """Expect a failure on MySQL 8.4+, which drops the FULLTEXT update of a `roms` row
+    when an AFTER UPDATE trigger ignores a duplicate key."""
+    if is_mysql_server(sync_engine.dialect):
+        request.applymarker(
+            pytest.mark.xfail(reason="MySQL 8.4+ FULLTEXT trigger bug", strict=False)
+        )
 
 
 _VCR_REDACTED = "x" * 30

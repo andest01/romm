@@ -88,9 +88,9 @@ type GalleryFilterStore = ExtractPiniaStoreType<typeof storeGalleryFilter>;
 const WINDOW_SIZE = 72;
 
 // Page size for the whole-result fetch behind "select all": the
-// backend's ceiling on the `/roms` limit param (le=10_000). Exported
+// backend's ceiling on the `/roms` limit param (le=1_000). Exported
 // for the tests that exercise the paging.
-export const SELECT_ALL_PAGE_SIZE = 10_000;
+export const SELECT_ALL_PAGE_SIZE = 1_000;
 
 // One home for "skip every sidecar": each flag is its own server-side
 // scan, and a misspelled name would silently re-enable one.
@@ -574,6 +574,7 @@ export default defineStore("v2GalleryRoms", {
         filterSoundtrack: galleryFilter.filterSoundtrack,
         filterMissing: galleryFilter.filterMissing,
         filterPhysical: galleryFilter.filterPhysical,
+        filterOwnedOnSteam: galleryFilter.filterOwnedOnSteam,
         filterVerified: galleryFilter.filterVerified,
         selectedGenres: galleryFilter.selectedGenres,
         selectedFranchises: galleryFilter.selectedFranchises,
@@ -587,6 +588,7 @@ export default defineStore("v2GalleryRoms", {
         selectedPlayerCounts: galleryFilter.selectedPlayerCounts,
         selectedMetadataProviders: galleryFilter.selectedMetadataProviders,
         selectedTags: galleryFilter.selectedTags,
+        selectedReleaseTypes: galleryFilter.selectedReleaseTypes,
         selectedStatuses: galleryFilter.selectedStatuses,
         genresLogic: galleryFilter.genresLogic,
         franchisesLogic: galleryFilter.franchisesLogic,
@@ -601,6 +603,7 @@ export default defineStore("v2GalleryRoms", {
         playerCountsLogic: galleryFilter.playerCountsLogic,
         metadataProvidersLogic: galleryFilter.metadataProvidersLogic,
         tagsLogic: galleryFilter.tagsLogic,
+        releaseTypesLogic: galleryFilter.releaseTypesLogic,
         hltbMainStoryMin: playtimeHoursToSeconds(
           galleryFilter.selectedLengthMinHours,
         ),
@@ -657,6 +660,7 @@ export default defineStore("v2GalleryRoms", {
       galleryFilter.setFilterLanguages(values.languages);
       galleryFilter.setFilterPlayerCounts(values.player_counts);
       galleryFilter.setFilterTags(values.tags);
+      galleryFilter.setFilterReleaseTypes(values.release_types);
     },
 
     /** Lightweight bootstrap: fetch only the gallery's metadata (total,
