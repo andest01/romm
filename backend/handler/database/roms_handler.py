@@ -55,7 +55,7 @@ from config.config_manager import config_manager as cm
 from decorators.database import INJECTED_SESSION, begin_session
 from exceptions.database_exceptions import RomFileOwnerChangedError
 from handler.auth.rom_visibility import UNRESTRICTED, RomVisibilityFilter
-from handler.database.rom_filters import (
+from handler.database.roms.rom_filters import (
     ROM_FILTER_SPECS,
     FilterKind,
     RomFilterParams,
@@ -142,15 +142,15 @@ from utils.sql_dialect import (
     straight_join_on_mysql,
 )
 
-from . import sibling_groups
 from .base_handler import DBBaseHandler, affected_rows, sync_engine
-from .gallery_buckets import (
+from .roms import sibling_groups
+from .roms.gallery_buckets import (
     BUCKETED_SORT_KEYS,
     PLATFORM_KEY,
     SortBucket,
     sort_bucket,
 )
-from .sibling_groups import sibling_group_key
+from .roms.sibling_groups import sibling_group_key
 from .snapshots_handler import link_channels_to_keys, move_channels
 
 type RomSelect = Select[Rom]

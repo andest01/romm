@@ -9,7 +9,7 @@ from tests.factories import make_rom
 
 from handler.auth.rom_visibility import UNRESTRICTED
 from handler.database import db_rom_handler
-from handler.database.rom_filters import RomFilterParams
+from handler.database.roms.rom_filters import RomFilterParams
 from handler.database.roms_handler import (
     _char_index_redis_key,
     _filter_values_cache_version,

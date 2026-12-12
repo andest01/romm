@@ -92,7 +92,7 @@ from handler.database import (
     db_snapshot_handler,
 )
 from handler.database.base_handler import sync_session
-from handler.database.rom_filters import RomFilterParams, RomFiltersDict
+from handler.database.roms.rom_filters import RomFilterParams, RomFiltersDict
 from handler.database.roms_handler import (
     sorts_by_rom_user_column,
     user_sibling_cache_version,

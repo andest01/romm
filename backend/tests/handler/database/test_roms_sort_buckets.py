@@ -11,7 +11,7 @@ from tests.factories import make_platform, make_rom
 from handler.auth.rom_visibility import UNRESTRICTED
 from handler.database import db_rom_handler
 from handler.database.base_handler import sync_session
-from handler.database.rom_filters import RomFilterParams
+from handler.database.roms.rom_filters import RomFilterParams
 from models.platform import Platform
 from models.user import User
 
