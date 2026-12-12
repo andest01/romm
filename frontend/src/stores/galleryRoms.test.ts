@@ -476,7 +476,7 @@ describe("galleryRoms windowed fetch", () => {
     expect(store.metadataLoaded).toBe(true);
 
     // Window 0 loads with the aggregations skipped; its empty char_index
-    // must not wipe what the bootstrap populated (the AlphaStrip bug).
+    // must not wipe what the bootstrap populated (the empty jump strip bug).
     store.syncVisibleWindows([0]);
     await flushPromises();
 

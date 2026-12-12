@@ -10,11 +10,11 @@
 //                below the top bar; once pinned it shares one glass surface
 //                with the top bar, so cards blur behind both.
 //   3. GRID / TABLE: the row-virtualised content (cards in grid mode,
-//                div-based rows in list mode, same AlphaStrip wiring; the
+//                div-based rows in list mode, same jump strip wiring; the
 //                list column header is sticky below the toolbar).
 //
 // Cross-view behaviour owned by the shell: the virtualizer, sticky
-// glass toolbar + sticky list column header, AlphaStrip,
+// glass toolbar + sticky list column header, jump strip,
 // grid per-row dwell-debounced prefetch, scroll restoration,
 // search-input debounce, URL filter sync. Each view supplies its
 // header and its own resource-load flow. List rows own their per-row
@@ -38,7 +38,6 @@ import {
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 import AlphaJumpMenu from "@/components/Gallery/AlphaJumpMenu.vue";
-import AlphaStrip from "@/components/Gallery/AlphaStrip.vue";
 import BackToTopButton from "@/components/Gallery/BackToTopButton.vue";
 import FilterDrawer from "@/components/Gallery/FilterDrawer.vue";
 import GalleryToolbar, {
@@ -382,7 +381,6 @@ const lettersSupported = computed(() => {
   const key = galleryRoms.effectiveOrderBy;
   return key !== null && orderSupportsLetters(key);
 });
-const stripVisible = computed(() => !smAndDown.value && lettersSupported.value);
 const jumpMenuVisible = computed(
   () => smAndDown.value && lettersSupported.value,
 );
@@ -524,12 +522,13 @@ const {
   listSettledDetail: listExpansion.settledPanelHeight,
   fallbackRatio: coverAspectRatio,
 });
-// Like letters: a strip on desktop, a toolbar menu on phones and tablets.
 const hasSections = computed(
   () => sectionsSupported.value && groupOrder.value.length > 0,
 );
-const sectionStripVisible = computed(
-  () => !smAndDown.value && hasSections.value,
+// Desktop jumps from a strip on the right edge, phones and tablets from a
+// toolbar menu.
+const stripVisible = computed(
+  () => !smAndDown.value && (lettersSupported.value || hasSections.value),
 );
 const sectionMenuVisible = computed(() => smAndDown.value && hasSections.value);
 
@@ -569,7 +568,7 @@ useIntersectionObserver(
 const listHeaderPinned = computed(() =>
   toolbarPosition.value === "floating" ? listHeaderAtTop.value : pinned.value,
 );
-// The AlphaStrip follows the toolbar down until it pins: a scroll-driven
+// The jump strip follows the toolbar down until it pins: a scroll-driven
 // animation, or else a style write on the strip alone.
 const supportsScrollTimeline =
   typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
@@ -591,7 +590,7 @@ if (!supportsScrollTimeline) {
   });
 }
 
-// ── Viewport range / AlphaStrip / dwell prefetch ────────────────────
+// ── Viewport range / jump strip / dwell prefetch ────────────────────
 const viewportRange = ref<{ first: number; last: number }>({
   first: 0,
   last: -1,
@@ -1074,7 +1073,7 @@ defineExpose({
     :class="{
       'r-shell--list': layout === 'list',
       'r-shell--floating': toolbarPosition === 'floating',
-      'r-shell--no-strip': !stripVisible && !sectionStripVisible,
+      'r-shell--no-strip': !stripVisible,
     }"
     :style="{
       '--r-shell-toolbar-h': `${toolbarHeight}px`,
@@ -1307,27 +1306,21 @@ defineExpose({
       </template>
     </RVirtualScroller>
 
-    <!-- JUMP STRIP: the A-Z column, or the section scrubber for the other
-         sorts, on the right edge. Phones and tablets jump from the toolbar. -->
-    <AlphaStrip
-      v-if="stripVisible"
-      ref="stripRef"
-      class="r-shell__strip"
-      :available="availableLetters"
-      :current="currentLetter"
-      :visible="visibleLettersSet"
-      :direction="orderDir"
-      @pick="scrollToLetter"
-    />
+    <!-- JUMP STRIP: letters or sections on the right edge. Phones and
+         tablets jump from the toolbar instead. -->
     <SectionStrip
-      v-else-if="sectionStripVisible"
+      v-if="stripVisible"
       ref="stripRef"
       class="r-shell__strip"
       :ranges="groupRanges"
       :total="galleryRoms.total"
       :current="currentLetter"
-      :visible="visibleLettersSet"
       :label="sectionLabel"
+      :jump-label="
+        lettersSupported
+          ? t('gallery.jump-to-letter')
+          : t('gallery.jump-to-section')
+      "
       @pick="scrollToLetter"
     />
 
@@ -1399,11 +1392,11 @@ defineExpose({
 
 <style scoped>
 .r-shell {
-  /* AlphaStrip footprint = letter column (`--r-alpha-strip-w`, a global
-     token) + gap to the viewport edge. */
-  --r-alpha-strip-gap: var(--r-space-3);
+  /* Jump strip footprint = its column (`--r-jump-strip-w`, a global token)
+     + gap to the viewport edge. */
+  --r-jump-strip-gap: var(--r-space-3);
   /* The strip's footprint, added to the scroller's right gutter. */
-  --r-shell-strip: calc(var(--r-alpha-strip-w) + var(--r-alpha-strip-gap));
+  --r-shell-strip: calc(var(--r-jump-strip-w) + var(--r-jump-strip-gap));
   /* Where the viewport-fixed overlays sit: clear of the inset. */
   --r-shell-edge-r: var(--r-safe-r);
   --r-shell-pad-r: var(--r-gutter-r);
@@ -1435,7 +1428,7 @@ html[data-bp~="sm-and-down"] .r-shell--list {
   overflow-x: clip;
 }
 /* Desktop list mode: the column rows and their header run out to the left
-   screen edge the same way. The right gutter stays, under the AlphaStrip. */
+   screen edge the same way. The right gutter stays, under the jump strip. */
 html[data-bp~="md-and-up"] .r-shell {
   --r-list-bleed-start: var(--r-row-pad);
 }
@@ -1542,23 +1535,18 @@ html[data-bp~="md-and-up"] .r-shell__list-header {
   right: var(--r-shell-edge-r);
   bottom: 0;
   z-index: 5;
-  justify-content: flex-start;
   transform: translateY(var(--r-shell-strip-shift, 0px));
 }
-/* The column header's glass spans the strip column, so the letters start below it. */
+/* The column header's glass spans the strip column, so the strip starts below it. */
 .r-shell--list .r-shell__strip {
   top: calc(var(--r-nav-h) + var(--r-shell-toolbar-h) + var(--r-list-header-h));
 }
-/* The floating dock sits over the strip's top; centre the letters clear of it. */
+/* The floating dock sits over the strip's top, so the strip starts below it. */
 .r-shell--floating .r-shell__strip {
-  justify-content: safe center;
-}
-/* The section scrubber fills the column, so it starts below the dock. */
-.r-shell--floating .r-shell__strip.section-strip {
   padding-top: calc(var(--r-shell-floating-h) + 14px + var(--r-space-3));
 }
 /* Shifted down, the strip's end runs below the viewport by the same amount;
-   this spacer keeps its last letters scrollable into view. */
+   this spacer shrinks the track to the part on screen. */
 .r-shell .r-shell__strip::after {
   content: "";
   flex: none;

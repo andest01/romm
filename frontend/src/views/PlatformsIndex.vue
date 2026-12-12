@@ -509,7 +509,7 @@ function bucketBy(
 // the user can tell digits apart from other symbols at a glance:
 //   * "#": digits (0-9)
 //   * "@": anything else (Greek, punctuation, etc.)
-// Order in asc: `# A…Z @`, `#` first, `@` last (matches AlphaStrip's
+// Order in asc: `# A…Z @`, `#` first, `@` last (matches the gallery's
 // ALPHABET). Desc flips the whole sequence (`@ Z…A #`).
 const BUCKET_ORDER = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ@";
 const letterGroups = computed<Bucket[]>(() => {

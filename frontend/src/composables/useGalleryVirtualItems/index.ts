@@ -25,7 +25,7 @@
 //   * Linear letter assignment: flat rows get their letters in one merge pass
 //     over the sorted ranges (`assignFlatRowLetters`), not a per-row scan.
 //
-// AlphaStrip integration is index-based: `letterToIndex` maps each
+// The jump strip is index-based: `letterToIndex` maps each
 // available letter to the index of its first item in `virtualItems`,
 // fed straight into `RVirtualScroller.scrollToIndex(idx, { stickyOffset })`.
 // `availableLetters` derives from the server's `charIndex` so every
@@ -121,7 +121,7 @@ interface Options {
   total: Ref<number> | ComputedRef<number>;
   /** Letter → first-position map from the server. Backend ships letters
    * lowercase / digits: `availableLetters` and the row letter sets
-   * normalise to AlphaStrip's bucket shape. */
+   * normalise to the `# A-Z @` buckets. */
   charIndex: Ref<Record<string, number>> | ComputedRef<Record<string, number>>;
   /** True when `charIndex` holds section labels (a year, a platform) kept as
    *  sent. The rest of this composable still calls each group a "letter". */
@@ -141,7 +141,7 @@ interface Options {
   /** Fixed card-art height in px, shared by every card so every row has the
    *  same height. Defaults to the md footprint (158px / (2/3) → 237px). */
   cardHeight?: MaybeRefOrGetter<number>;
-  /** Usable px width of a row (container minus gutters / AlphaStrip). */
+  /** Usable px width of a row (container minus gutters / jump strip). */
   rowWidth?: MaybeRefOrGetter<number>;
   /** Horizontal gap between cards in px (default 12). */
   gap?: MaybeRefOrGetter<number>;
@@ -163,7 +163,8 @@ interface Options {
   listSettledDetail?: (position: number) => number;
 }
 
-const ALPHABET = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ@".split("");
+// `#` (digits) before A and `@` (other first characters) after Z.
+export const ALPHABET = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ@".split("");
 
 function normaliseBackendLetter(raw: string): string {
   if (!raw) return "@";
@@ -415,7 +416,7 @@ export function useGalleryVirtualItems(opts: Options) {
       const ranges = letterRanges.value;
       const total = opts.total.value;
       // Walk `ranges` once (sorted by start) to tag each position with its
-      // letter (drives AlphaStrip's scroll-spy).
+      // letter (drives the jump strip's scroll-spy).
       let rangeIdx = 0;
       for (let p = 0; p < total; p++) {
         while (
@@ -509,7 +510,7 @@ export function useGalleryVirtualItems(opts: Options) {
     return items;
   });
 
-  // AlphaStrip available letters: every letter in the server's charIndex,
+  // Available letters: every letter in the server's charIndex,
   // independent of which windows are currently loaded.
   const availableLetters = computed<Set<string>>(() => {
     const set = new Set<string>();

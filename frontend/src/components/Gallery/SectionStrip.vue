@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// SectionStrip: the desktop jump bar for a sort that groups by label (a year,
-// a platform, a size range). Labels don't fit a letter column, so each section
-// is a tick placed where it starts in the result, and a bubble names the one
-// under the pointer, like a scrollbar that knows its sections.
+// SectionStrip: the gallery's desktop jump bar, for letters and for the sorts
+// that group by label (a year, a platform, a size range). Each section is a
+// tick placed where it starts in the result, and a bubble names the one under
+// the pointer, like a scrollbar that knows its sections.
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
 import type { LetterRange } from "@/composables/useGalleryVirtualItems";
 import { moveFocus } from "@/composables/useSpatialNav";
 
@@ -16,21 +15,17 @@ interface Props {
   total: number;
   /** The section on screen. */
   current: string;
-  /** Every section with a row on screen. */
-  visible?: Set<string>;
   /** Display text for a section key. */
   label: (section: string) => string;
+  /** The slider's accessible name, such as "Jump to letter". */
+  jumpLabel: string;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  visible: () => new Set<string>(),
-});
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
   (e: "pick", section: string): void;
 }>();
-
-const { t } = useI18n();
 
 const trackEl = ref<HTMLElement | null>(null);
 // The section under the pointer, and where on the track it is (0 to 1).
@@ -153,7 +148,7 @@ function onKeydown(event: KeyboardEvent) {
       role="slider"
       tabindex="0"
       aria-orientation="vertical"
-      :aria-label="t('gallery.jump-to-section')"
+      :aria-label="jumpLabel"
       :aria-valuemin="0"
       :aria-valuemax="Math.max(0, ranges.length - 1)"
       :aria-valuenow="currentIndex"
@@ -167,11 +162,12 @@ function onKeydown(event: KeyboardEvent) {
       @focus="onFocus"
       @blur="focused = false"
     >
+      <!-- The bar stands for the current section's bounds. -->
       <span
-        v-for="range in ranges"
+        v-for="(range, index) in ranges"
+        v-show="index !== currentIndex && index !== currentIndex + 1"
         :key="range.letter"
         class="section-strip__tick"
-        :class="{ 'section-strip__tick--on': visible.has(range.letter) }"
         :style="{ top: `${fraction(range.start) * 100}%` }"
       />
       <span
@@ -196,12 +192,12 @@ function onKeydown(event: KeyboardEvent) {
 
 <style scoped>
 .section-strip {
-  /* Width + edge gap come from the section (`--r-alpha-strip-*`). */
-  width: var(--r-alpha-strip-w, 24px);
+  /* Width + edge gap come from the section (`--r-jump-strip-*`). */
+  width: var(--r-jump-strip-w, 24px);
   display: flex;
   flex-direction: column;
   padding: var(--r-space-3) 0;
-  margin-right: var(--r-alpha-strip-gap, 12px);
+  margin-right: var(--r-jump-strip-gap, 12px);
   user-select: none;
 }
 
@@ -233,9 +229,6 @@ function onKeydown(event: KeyboardEvent) {
   border-radius: 1px;
   background: var(--r-color-fg-faint-hard);
   pointer-events: none;
-}
-.section-strip__tick--on {
-  background: var(--r-color-fg-muted);
 }
 
 /* The section on screen, drawn over the stretch of the rail it covers. */

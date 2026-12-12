@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// SectionJumpMenu: the gallery's jump list for a sort that groups by label (a
-// year, a platform, a size range) instead of first letter. Labels don't fit
-// the AlphaStrip's letter column, so every breakpoint jumps from the toolbar.
+// SectionJumpMenu: on phones and tablets, the gallery's jump list for a sort
+// that groups by label (a year, a platform, a size range) instead of first
+// letter. Desktop jumps from the SectionStrip instead.
 import { useI18n } from "vue-i18n";
 import { RButton, RMenu, RMenuItem } from "@/lib";
 

@@ -19,6 +19,7 @@ function mountStrip(current = "2023") {
       total: 100,
       current,
       label: (section: string) => `label:${section}`,
+      jumpLabel: "Jump to section",
     },
   });
   const track = wrapper.get("[role=slider]");
@@ -43,6 +44,17 @@ describe("SectionStrip", () => {
       .map((tick) => (tick.element as HTMLElement).style.top);
 
     expect(tops).toEqual(["0%", "50%", "75%"]);
+  });
+
+  it("leaves the current section's bounds to the bar", () => {
+    const { wrapper } = mountStrip("2024");
+
+    const shown = wrapper
+      .findAll(".section-strip__tick")
+      .filter((tick) => (tick.element as HTMLElement).style.display !== "none")
+      .map((tick) => (tick.element as HTMLElement).style.top);
+
+    expect(shown).toEqual(["75%"]);
   });
 
   it("jumps to the section under a click and follows a drag", async () => {
