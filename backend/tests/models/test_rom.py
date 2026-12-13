@@ -1,3 +1,4 @@
+import itertools
 from typing import Any
 
 import pytest
@@ -8,7 +9,7 @@ from handler.database import db_rom_handler
 from handler.database.base_handler import sync_session
 from models.platform import Platform
 from models.rom import (
-    SEARCH_TEXT_MAX_LENGTH,
+    SEARCH_TITLES_MAX_LENGTH,
     LookupHashes,
     Rom,
     RomFile,
@@ -55,6 +56,11 @@ def test_has_file_on_disk_covers_both_file_less_cases(rom: Rom):
     rom.missing_from_fs = False
     rom.is_physical = True
     assert rom.has_file_on_disk is False
+
+    rom.is_physical = False
+    rom.is_metadata_only = True
+    assert rom.has_file_on_disk is False
+    assert rom.never_has_file is True
 
 
 def test_rom_with_libretro_match_is_identified(rom: Rom):
@@ -250,6 +256,16 @@ def test_youtube_video_id_falls_through_to_the_next_valid_source(rom: Rom):
     assert rom.youtube_video_id == "ugPZnsRHUkc"
 
 
+def test_youtube_video_id_reads_gog_after_the_other_providers(rom: Rom):
+    rom.gog_metadata = {"youtube_video_id": "CXRVmtkX7Pc"}
+
+    assert rom.youtube_video_id == "CXRVmtkX7Pc"
+
+    rom.igdb_metadata = {"youtube_video_id": "ugPZnsRHUkc"}
+
+    assert rom.youtube_video_id == "ugPZnsRHUkc"
+
+
 class TestFullPathHash:
     """The digest the unique index reads, since fs_path plus fs_name is 5804
     bytes of utf8mb4 and InnoDB caps a key at 3072."""
@@ -367,7 +383,21 @@ def test_search_titles_fold_the_name_then_each_alias():
         },
     )
 
-    assert titles == "\x1ffinal fantasy vii\x1fff7\x1fōkami den\x1ffinal fantasy 7\x1f"
+    assert titles == "\x1ffinal fantasy vii\x1fff7\x1fokami den\x1ffinal fantasy 7\x1f"
+
+
+def test_search_titles_put_the_filename_after_the_name():
+    titles = compute_search_titles(
+        "Star Saga VII",
+        {"igdb_metadata": {"alternative_names": ["SS7"]}},
+        fs_name="Star_Saga_VII (USA).zip",
+    )
+
+    assert titles == "\x1fstar saga vii\x1fstar_saga_vii (usa).zip\x1fss7\x1f"
+
+
+def test_search_titles_skip_a_filename_equal_to_the_name():
+    assert compute_search_titles("Nova", {}, fs_name="NOVA") == "\x1fnova\x1f"
 
 
 def test_search_titles_skip_a_hand_edited_blob_that_is_not_an_object():
@@ -389,14 +419,57 @@ def test_search_titles_drop_aliases_past_the_length_cap():
         "Name", {"igdb_metadata": {"alternative_names": aliases}}
     )
 
-    assert len(titles) <= SEARCH_TEXT_MAX_LENGTH
+    assert len(titles) <= SEARCH_TITLES_MAX_LENGTH
     assert titles.endswith("\x1f")
+
+
+def test_search_titles_cut_a_name_that_folds_past_the_cap():
+    # Each Hangul syllable folds to 2 or 3 jamo.
+    titles = compute_search_titles("별" * 300, {}, fs_name="nova.zip")
+
+    assert len(titles) == SEARCH_TITLES_MAX_LENGTH
+    assert titles.startswith("\x1f") and titles.endswith("\x1f")
+
+
+def test_search_titles_keep_the_end_of_a_filename_cut_to_the_room_left():
+    name = "n" * (SEARCH_TITLES_MAX_LENGTH - 15)
+
+    titles = compute_search_titles(name, {}, fs_name="Star Saga VII (Rev 1).zip")
+
+    assert len(titles) == SEARCH_TITLES_MAX_LENGTH
+    assert titles == f"\x1f{name}\x1f (rev 1).zip\x1f"
+
+
+def test_search_titles_drop_an_alias_with_no_new_word_before_one_with_new_words():
+    words = ["Star", "Saga", "Two", "Nova", "Dawn", "Rescue"]
+    repeats = [" ".join(order) for order in itertools.permutations(words)][:30]
+
+    titles = compute_search_titles(
+        " ".join(words),
+        {"igdb_metadata": {"alternative_names": [*repeats, "スター・サーガ2"]}},
+    )
+
+    assert len(titles) <= SEARCH_TITLES_MAX_LENGTH
+    assert "\x1fスター・サーガ2\x1f" in titles
+
+
+def test_search_titles_keep_an_alias_with_no_new_word_when_it_fits():
+    titles = compute_search_titles(
+        "Legend of Horizon: Broken Seal",
+        {"igdb_metadata": {"alternative_names": ["Legend of Horizon"]}},
+    )
+
+    assert titles == "\x1flegend of horizon: broken seal\x1flegend of horizon\x1f"
 
 
 def test_search_titles_keep_a_short_alias_after_one_past_the_cap():
     titles = compute_search_titles(
         "Name",
-        {"igdb_metadata": {"alternative_names": ["x" * SEARCH_TEXT_MAX_LENGTH, "FF7"]}},
+        {
+            "igdb_metadata": {
+                "alternative_names": ["x" * SEARCH_TITLES_MAX_LENGTH, "FF7"]
+            }
+        },
     )
 
     assert titles == "\x1fname\x1fff7\x1f"
@@ -428,26 +501,36 @@ def test_search_titles_fall_back_to_the_providers_when_the_hand_set_list_is_empt
 
 def test_search_titles_follow_orm_and_bulk_writes(platform: Platform):
     rom = make_rom(
-        platform, "Final Fantasy VII", igdb_metadata={"alternative_names": ["FF7"]}
+        platform,
+        "Final Fantasy VII",
+        fs_stem="ff7",
+        igdb_metadata={"alternative_names": ["FF7"]},
     )
 
     def stored() -> str | None:
         with sync_session.begin() as session:
             return session.get_one(Rom, rom.id).search_titles
 
-    assert stored() == "\x1ffinal fantasy vii\x1fff7\x1f"
+    assert stored() == "\x1ffinal fantasy vii\x1fff7.zip\x1fff7\x1f"
 
     db_rom_handler.update_rom(rom.id, {"name": "Final Fantasy VII (PAL)"})
-    assert stored() == "\x1ffinal fantasy vii (pal)\x1fff7\x1f"
+    assert stored() == "\x1ffinal fantasy vii (pal)\x1fff7.zip\x1fff7\x1f"
 
     db_rom_handler.update_rom(
         rom.id, {"moby_metadata": {"alternate_titles": ["FFVII"]}}
     )
-    assert stored() == "\x1ffinal fantasy vii (pal)\x1fff7\x1fffvii\x1f"
+    assert stored() == "\x1ffinal fantasy vii (pal)\x1fff7.zip\x1fff7\x1fffvii\x1f"
 
     with sync_session.begin() as session:
         session.get_one(Rom, rom.id).name = "Final Fantasy VII International"
-    assert stored() == "\x1ffinal fantasy vii international\x1fff7\x1fffvii\x1f"
+    assert stored() == (
+        "\x1ffinal fantasy vii international\x1fff7.zip\x1fff7\x1fffvii\x1f"
+    )
+
+    db_rom_handler.update_rom(rom.id, {"fs_name": "ffvii.7z"})
+    assert stored() == (
+        "\x1ffinal fantasy vii international\x1fffvii.7z\x1fff7\x1fffvii\x1f"
+    )
 
 
 def test_alternative_names_join_every_providers_titles():
@@ -475,6 +558,24 @@ def test_alternative_names_keep_one_of_each_title_however_it_is_spaced():
     )
 
     assert rom.alternative_names == ["3D Baseball: The Majors"]
+
+
+def test_alternative_names_list_each_spelling_that_search_folds_together():
+    rom = Rom(
+        name="Rokéto Racer",
+        igdb_metadata={
+            "alternative_names": ["Roketo Racer", "Straße Rally", "Strasse Rally"]
+        },
+        ss_metadata={"alternative_names": ["ろけっと", "ロケット"]},
+    )
+
+    assert rom.alternative_names == [
+        "Roketo Racer",
+        "Straße Rally",
+        "Strasse Rally",
+        "ろけっと",
+        "ロケット",
+    ]
 
 
 def test_alternative_names_take_the_hand_set_titles_over_the_providers():

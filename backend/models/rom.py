@@ -30,9 +30,11 @@ from sqlalchemy import (
     false,
     func,
     inspect,
+    not_,
     or_,
     select,
 )
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import (
     Mapped,
     column_property,
@@ -57,9 +59,12 @@ from models.limits import ROM_SHA1_MAX_LENGTH, TITLE_ID_MAX_LENGTH
 from utils import valid_youtube_id
 from utils.age_ratings import MIN_AGE_SOURCE_COLUMNS, compute_min_age
 from utils.database import CustomJSON, is_non_blank
+from utils.release_types import RELEASE_TYPE_SOURCE_COLUMNS, compute_release_types
+from utils.title_folding import SEARCH_TITLE_SEPARATOR, alias_key, fold_search_title
 
-# Max length of the precomputed natural-sort key column.
-NAME_SORT_KEY_MAX_LENGTH = 500
+# Max length of the precomputed natural-sort key column. It shares the search
+# index's 3072-byte key with `SEARCH_TITLES_MAX_LENGTH`, at 4 bytes a character.
+NAME_SORT_KEY_MAX_LENGTH = 160
 # Length of the sha256 hex digest stored in `Rom.full_path_hash`.
 FULL_PATH_HASH_LENGTH = 64
 
@@ -88,6 +93,7 @@ PROVIDER_METADATA_COLUMNS: Final = (
     "pouet_metadata",
     "csdb_metadata",
     "steam_metadata",
+    "gog_metadata",
     "gamelist_metadata",
 )
 
@@ -172,16 +178,21 @@ def compute_full_path_hash(fs_path: str | None, fs_name: str | None) -> str:
     ).hexdigest()
 
 
-# Closes every title in `Rom.search_titles`; a control character no title holds.
-SEARCH_TITLE_SEPARATOR = "\x1f"
-# In characters: a utf8mb4 TEXT holds 65535 bytes, and a longer value would
-# fail the INSERT under strict mode.
-SEARCH_TEXT_MAX_LENGTH = 16000
-
-
-def fold_search_title(title: str) -> str:
-    """`title` as search ranking compares it: lowercased, whitespace collapsed."""
-    return " ".join(title.replace(SEARCH_TITLE_SEPARATOR, " ").split()).lower()
+# In characters: room for the longest name and most filenames. See
+# `NAME_SORT_KEY_MAX_LENGTH` for the index key both fit in.
+SEARCH_TITLES_MAX_LENGTH = 600
+# Binary on MySQL/MariaDB: the titles are folded already, and a byte compare
+# is far cheaper than a Unicode collation's in a LIKE over every row.
+SEARCH_TITLES_COLLATION = "utf8mb4_bin"
+SEARCH_TITLES_TYPE = String(length=SEARCH_TITLES_MAX_LENGTH).with_variant(
+    mysql.VARCHAR(
+        length=SEARCH_TITLES_MAX_LENGTH,
+        charset="utf8mb4",
+        collation=SEARCH_TITLES_COLLATION,
+    ),
+    "mysql",
+    "mariadb",
+)
 
 
 def source_titles(blob: Any, key: str) -> list[str]:
@@ -207,26 +218,54 @@ def resolve_alternative_names(metadata: Mapping[str, Any]) -> list[str]:
     ]
     unique: dict[str, str] = {}
     for title in titles:
-        unique.setdefault(fold_search_title(title), " ".join(title.split()))
-    return [title for folded, title in unique.items() if folded]
+        unique.setdefault(alias_key(title), " ".join(title.split()))
+    return [title for key, title in unique.items() if key]
 
 
-def compute_search_titles(name: str | None, metadata: Mapping[str, Any]) -> str:
-    """Precompute `Rom.search_titles`: the folded name, then each folded alias.
+def compute_search_titles(
+    name: str | None, metadata: Mapping[str, Any], fs_name: str | None = None
+) -> str:
+    """Precompute `Rom.search_titles`: the folded name, filename, then each alias.
 
     Args:
         metadata: Each `ALTERNATIVE_NAME_SOURCES` column's value, by column name.
     """
     sep = SEARCH_TITLE_SEPARATOR
-    aliases = resolve_alternative_names(metadata)
-    folded_name = fold_search_title(name or "")
+    # Folding can lengthen a title (Hangul splits into jamo), so the name and
+    # filename are cut to fit; an alias that doesn't fit is skipped.
+    folded_name = fold_search_title(name or "")[: SEARCH_TITLES_MAX_LENGTH - 2]
     value = sep + folded_name + sep
-    for alias in dict.fromkeys(fold_search_title(title) for title in aliases):
-        if not alias or alias == folded_name:
-            continue
-        if len(value) + len(alias) + len(sep) > SEARCH_TEXT_MAX_LENGTH:
-            continue
-        value += alias + sep
+    folded_fs_name = fold_search_title(fs_name or "")
+    if folded_fs_name and folded_fs_name != folded_name:
+        room = SEARCH_TITLES_MAX_LENGTH - len(value) - len(sep)
+        if room > 0:
+            # The end holds the region, revision and translation tags; the
+            # start mostly repeats the name.
+            folded_fs_name = folded_fs_name[-room:]
+            value += folded_fs_name + sep
+    aliases = [
+        title
+        for title in dict.fromkeys(
+            fold_search_title(title) for title in resolve_alternative_names(metadata)
+        )
+        if title and title not in (folded_name, folded_fs_name)
+    ]
+    if len(value) + sum(len(title) + len(sep) for title in aliases) <= (
+        SEARCH_TITLES_MAX_LENGTH
+    ):
+        return value + "".join(title + sep for title in aliases)
+    # Search matches each word anywhere in the column, so an alias whose words
+    # are all there already can't change what matches. Those go in last, so the
+    # length limit drops them before an alias that adds a word.
+    repeats = []
+    for title in aliases:
+        if all(word in value for word in title.split()):
+            repeats.append(title)
+        elif len(value) + len(title) + len(sep) <= SEARCH_TITLES_MAX_LENGTH:
+            value += title + sep
+    for title in repeats:
+        if len(value) + len(title) + len(sep) <= SEARCH_TITLES_MAX_LENGTH:
+            value += title + sep
     return value
 
 
@@ -334,6 +373,7 @@ IDENTITY_ID_FIELDS: Final[tuple[str, ...]] = (
     "tgdb_id",
     "steam_id",
     "flashpoint_id",
+    "gog_id",
 )
 
 # The `roms` columns whose change moves a ROM's identity keys.
@@ -460,7 +500,7 @@ class RomFile(BaseModel):
     title_id: Mapped[str | None] = mapped_column(String(length=TITLE_ID_MAX_LENGTH))
     # BigInteger because Switch title versions exceed int32
     title_version: Mapped[int | None] = mapped_column(BigInteger, default=None)
-    # When rom-converto last recognized the file; NULL queues it on the next scan.
+    # When rom-converto last read the file, recognized or not; NULL queues it on the next scan.
     converto_read_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), default=None
     )
@@ -753,6 +793,7 @@ class RomFacets(BaseModel):
     regions: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
     languages: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
     tags: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
+    release_types: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
 
     # Provider match ids, mirrored so the Server Stats coverage breakdown counts
     # them here instead of scanning `roms`. A populated column means a match.
@@ -769,6 +810,7 @@ class RomFacets(BaseModel):
     pouet_id: Mapped[int | None] = mapped_column(Integer(), default=None)
     csdb_id: Mapped[int | None] = mapped_column(Integer(), default=None)
     steam_id: Mapped[int | None] = mapped_column(Integer(), default=None)
+    gog_id: Mapped[int | None] = mapped_column(BigInteger(), default=None)
     gamelist_id: Mapped[str | None] = mapped_column(String(length=100), default=None)
     libretro_id: Mapped[str | None] = mapped_column(String(length=64), default=None)
     min_age: Mapped[int | None] = mapped_column(Integer(), default=None)
@@ -881,6 +923,7 @@ class Rom(BaseModel):
     pouet_id: Mapped[int | None] = mapped_column(Integer(), default=None)
     csdb_id: Mapped[int | None] = mapped_column(Integer(), default=None)
     steam_id: Mapped[int | None] = mapped_column(Integer(), default=None)
+    gog_id: Mapped[int | None] = mapped_column(BigInteger(), default=None)
     gamelist_id: Mapped[str | None] = mapped_column(String(length=100), default=None)
     libretro_id: Mapped[str | None] = mapped_column(String(length=64), default=None)
 
@@ -1000,6 +1043,7 @@ class Rom(BaseModel):
         Index("idx_roms_pouet_id", "pouet_id"),
         Index("idx_roms_csdb_id", "csdb_id"),
         Index("idx_roms_steam_id", "steam_id"),
+        Index("idx_roms_gog_id", "gog_id"),
         Index("idx_roms_gamelist_id", "gamelist_id"),
         Index("idx_roms_libretro_id", "libretro_id"),
         Index("idx_roms_title_id", "title_id"),
@@ -1063,6 +1107,9 @@ class Rom(BaseModel):
         CustomJSON(), default=dict
     )
     steam_metadata: Mapped[dict[str, Any] | None] = mapped_column(
+        CustomJSON(), default=dict
+    )
+    gog_metadata: Mapped[dict[str, Any] | None] = mapped_column(
         CustomJSON(), default=dict
     )
     gamelist_metadata: Mapped[dict[str, Any] | None] = mapped_column(
@@ -1149,6 +1196,8 @@ class Rom(BaseModel):
     regions: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
     languages: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
     tags: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
+    # `ReleaseType` values, recomputed by `compute_release_types` on every write.
+    release_types: Mapped[list[str] | None] = mapped_column(CustomJSON(), default=[])
 
     # STORED generated column over regions[0], carried by idx_roms_sibling_cover
     # so the dedup window can rank regions without reading the JSON.
@@ -1158,9 +1207,9 @@ class Rom(BaseModel):
         server_default=FetchedValue(),
         server_onupdate=FetchedValue(),
     )
-    # The folded name and aliases, kept by `compute_search_titles` on every
-    # write. The gallery search filters on it and ranks whole titles against it.
-    search_titles: Mapped[str | None] = mapped_column(Text(), deferred=True)
+    # The folded name, filename and aliases, kept by `compute_search_titles` on
+    # every write. The gallery search reads it off `idx_roms_search_titles`.
+    search_titles: Mapped[str | None] = mapped_column(SEARCH_TITLES_TYPE, deferred=True)
     # The strictest age any of the ROM's ratings sets, kept by `compute_min_age`
     # on every write; NULL when unrated. Visibility rules compare against it.
     min_age: Mapped[int | None] = mapped_column(Integer(), nullable=True)
@@ -1189,6 +1238,8 @@ class Rom(BaseModel):
     # same metadata as digital ROMs but must never be flagged missing or cleaned up.
     is_physical: Mapped[bool] = mapped_column(default=False, nullable=False)
     upc: Mapped[str | None] = mapped_column(String(length=64), default=None)
+    # A game RomM only has metadata for: owned in a store library, or not owned yet.
+    is_metadata_only: Mapped[bool] = mapped_column(default=False, nullable=False)
 
     platform_id: Mapped[int] = mapped_column(
         ForeignKey("platforms.id", ondelete="CASCADE")
@@ -1389,15 +1440,20 @@ class Rom(BaseModel):
         )
 
     @property
+    def never_has_file(self) -> bool:
+        """Whether this row stands for a game with no file at all."""
+        return self.is_physical or self.is_metadata_only
+
+    @property
     def has_file_on_disk(self) -> bool:
         """Whether a readable file backs this rom.
 
         False for two different reasons that every file-dependent surface
         (download, playback, the ES-DE and Pegasus exporters, the device feeds)
-        needs to treat alike: a physical game never had a file, and a missing
-        one no longer does.
+        needs to treat alike: a physical or metadata-only game never had a file,
+        and a missing one no longer does.
         """
-        return not self.is_physical and not self.missing_from_fs
+        return not self.never_has_file and not self.missing_from_fs
 
     def has_m3u_file(self) -> bool:
         """Whether the base game's discs come with their own .m3u playlist."""
@@ -1415,6 +1471,7 @@ class Rom(BaseModel):
             self.launchbox_metadata,
             self.demozoo_metadata,
             self.pouet_metadata,
+            self.gog_metadata,
         ):
             video_id = valid_youtube_id(blob.get("youtube_video_id")) if blob else None
             if video_id:
@@ -1424,11 +1481,11 @@ class Rom(BaseModel):
     @property
     def alternative_names(self) -> list[str]:
         """Every title `resolve_alternative_names` finds, but the displayed name."""
-        folded_name = fold_search_title(self.name or "")
+        name_key = alias_key(self.name or "")
         return [
             title
             for title in resolve_alternative_names(alternative_name_metadata(self))
-            if fold_search_title(title) != folded_name
+            if alias_key(title) != name_key
         ]
 
     @cached_property
@@ -1491,7 +1548,7 @@ class Rom(BaseModel):
 _rom_full_path = func.concat(Rom.fs_path, "/", Rom.fs_name)
 
 # `RomFile.is_top_level` in SQL.
-_is_top_level_file = or_(
+TOP_LEVEL_FILE_CLAUSE = or_(
     func.concat(RomFile.file_path, "/", RomFile.file_name) == _rom_full_path,
     RomFile.file_path == _rom_full_path,
 )
@@ -1526,7 +1583,7 @@ Rom.multi_file = column_property(
 
 Rom.top_level_file_count = column_property(
     select(func.count(RomFile.id))
-    .where(and_(RomFile.rom_id == Rom.id, _is_top_level_file))
+    .where(and_(RomFile.rom_id == Rom.id, TOP_LEVEL_FILE_CLAUSE))
     .correlate_except(RomFile)
     .scalar_subquery(),
     deferred=True,
@@ -1542,11 +1599,21 @@ Rom.is_easyrpg_game = column_property(
 
 Rom.has_jsdos_bundle = column_property(
     _rom_has_present_file(
-        _is_top_level_file,
+        TOP_LEVEL_FILE_CLAUSE,
         func.lower(RomFile.file_name).like(f"%{JSDOS_BUNDLE_EXTENSION}"),
     ),
     deferred=True,
 )
+
+
+def rom_without_file() -> ColumnElement[bool]:
+    """Matches rows that never had a file: physical games and metadata-only ones."""
+    return or_(Rom.is_physical.is_(True), Rom.is_metadata_only.is_(True))
+
+
+def rom_has_file_on_disk() -> ColumnElement[bool]:
+    """Matches rows a readable file backs, as `Rom.has_file_on_disk` does in Python."""
+    return and_(not_(rom_without_file()), Rom.missing_from_fs.is_(False))
 
 
 def apply_file_stats(rom: Rom, files: Sequence[RomFile]) -> None:
@@ -1582,7 +1649,11 @@ def apply_file_stats(rom: Rom, files: Sequence[RomFile]) -> None:
     )
 
 
-SEARCH_TITLE_COLUMNS = ("name", *(column for column, _ in ALTERNATIVE_NAME_SOURCES))
+SEARCH_TITLE_COLUMNS = (
+    "name",
+    "fs_name",
+    *(column for column, _ in ALTERNATIVE_NAME_SOURCES),
+)
 
 # What `RomVisibility` holds and the loaders feeding a visibility check select.
 ROM_VISIBILITY_COLUMNS = (Rom.id, Rom.platform_id, Rom.min_age)
@@ -1594,11 +1665,17 @@ def alternative_name_metadata(rom: Rom) -> dict[str, Any]:
 
 
 def rom_search_titles(rom: Rom) -> str:
-    """`compute_search_titles` over the ROM's current name and metadata."""
-    return compute_search_titles(rom.name, alternative_name_metadata(rom))
+    """`compute_search_titles` over the ROM's current name, filename and metadata."""
+    return compute_search_titles(
+        rom.name, alternative_name_metadata(rom), fs_name=rom.fs_name
+    )
 
 
-DERIVED_SOURCE_COLUMNS = (*SEARCH_TITLE_COLUMNS, *MIN_AGE_SOURCE_COLUMNS)
+DERIVED_SOURCE_COLUMNS = (
+    *SEARCH_TITLE_COLUMNS,
+    *MIN_AGE_SOURCE_COLUMNS,
+    *RELEASE_TYPE_SOURCE_COLUMNS,
+)
 
 
 def compute_derived_columns(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -1608,8 +1685,11 @@ def compute_derived_columns(values: Mapping[str, Any]) -> dict[str, Any]:
         values: Each `DERIVED_SOURCE_COLUMNS` column's value, by column name.
     """
     return {
-        "search_titles": compute_search_titles(values.get("name"), values),
+        "search_titles": compute_search_titles(
+            values.get("name"), values, fs_name=values.get("fs_name")
+        ),
         "min_age": compute_min_age(values),
+        "release_types": compute_release_types(values),
     }
 
 
@@ -1645,8 +1725,26 @@ def _refresh_min_age(_mapper: Any, _connection: Any, rom: Rom) -> None:
         rom.min_age = rom_min_age(rom)
 
 
+def rom_release_types(rom: Rom) -> list[str]:
+    """Run `compute_release_types` over the ROM's manual metadata, tags and regions."""
+    return compute_release_types(
+        {column: getattr(rom, column) for column in RELEASE_TYPE_SOURCE_COLUMNS}
+    )
+
+
+@event.listens_for(Rom, "before_update")
+def _refresh_release_types(_mapper: Any, _connection: Any, rom: Rom) -> None:
+    state = inspect(rom)
+    if any(
+        state.attrs[column].history.has_changes()
+        for column in RELEASE_TYPE_SOURCE_COLUMNS
+    ):
+        rom.release_types = rom_release_types(rom)
+
+
 class HasFileOnDiskFilters(TypedDict):
     physical: bool
+    metadata_only: bool
     missing: bool
 
 
@@ -1654,6 +1752,7 @@ class HasFileOnDiskFilters(TypedDict):
 # want the file-less ones dropped by the database rather than after loading.
 HAS_FILE_ON_DISK_FILTERS: Final[HasFileOnDiskFilters] = {
     "physical": False,
+    "metadata_only": False,
     "missing": False,
 }
 
@@ -1677,6 +1776,7 @@ METADATA_SOURCE_COLUMNS: dict[str, InstrumentedAttribute[Any]] = {
     "pouet": Rom.pouet_id,
     "csdb": Rom.csdb_id,
     "steam": Rom.steam_id,
+    "gog": Rom.gog_id,
     "gamelist": Rom.gamelist_id,
     "libretro": Rom.libretro_id,
 }
@@ -1704,6 +1804,7 @@ METADATA_SOURCE_FACET_COLUMNS: dict[str, InstrumentedAttribute[Any]] = {
     "pouet": RomFacets.pouet_id,
     "csdb": RomFacets.csdb_id,
     "steam": RomFacets.steam_id,
+    "gog": RomFacets.gog_id,
     "gamelist": RomFacets.gamelist_id,
     "libretro": RomFacets.libretro_id,
 }
