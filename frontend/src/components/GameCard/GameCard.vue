@@ -258,12 +258,17 @@ function onPlatformClick(e: MouseEvent) {
   actions?.goToPlatform();
 }
 
+export interface CoverRatio {
+  romId: number;
+  ratio: number;
+}
+
 const emit = defineEmits<{
   (e: "click", event: MouseEvent): void;
   /** The cover's natural aspect ratio (width / height) once its image
    *  loads: forwarded from GameCover so the gallery can flow-pack cards
    *  at their true shape. Carries the rom id so the consumer can key it. */
-  (e: "ratio", payload: { romId: number; ratio: number }): void;
+  (e: "ratio", payload: CoverRatio): void;
 }>();
 
 // Gallery selection: only wired when the consumer opts in via

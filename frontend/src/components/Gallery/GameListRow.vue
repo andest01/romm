@@ -15,9 +15,10 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import GameFactTile from "@/components/Gallery/GameFactTile.vue";
 import ProviderBadges from "@/components/Gallery/ProviderBadges.vue";
 import GameActionButton from "@/components/GameActions/GameActionButton.vue";
-import GameCard from "@/components/GameCard/GameCard.vue";
+import GameCard, { type CoverRatio } from "@/components/GameCard/GameCard.vue";
 import SiblingBadge from "@/components/GameCard/SiblingBadge.vue";
 import PlatformIcon from "@/components/shared/PlatformIcon.vue";
 import { useBackgroundArtPreview } from "@/composables/useBackgroundArt";
@@ -40,7 +41,7 @@ import storeGallerySelection from "@/stores/gallerySelection";
 import storePlatforms from "@/stores/platforms";
 import { formatBytes, toBrowserLocale } from "@/utils";
 import { activeProviders } from "@/utils/metadataProviders";
-import { formatPlaytime, formatReleaseDate, releaseYear } from "@/utils/time";
+import { formatPlaytime, formatReleaseDate } from "@/utils/time";
 import {
   getListColumns,
   getListGridTemplate,
@@ -97,7 +98,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   /** Forwards the cover's measured natural ratio so the shell's flow-packer
    *  can pack the grid by true cover shape. */
-  (e: "ratio", payload: { romId: number; ratio: number }): void;
+  (e: "ratio", payload: CoverRatio): void;
   /** Chevron pressed; the parent owns which row is open. */
   (e: "toggle-expand"): void;
 }>();
@@ -204,19 +205,8 @@ function listValue(values: string[] | null | undefined): string {
   return values && values.length > 0 ? values.join(", ") : "—";
 }
 
-/** Leads the facts line wherever the list mixes platforms. */
-const platformName = computed(() => {
-  const item = rom.value;
-  if (!item || !props.showPlatformColumn) return null;
-  return item.platform_custom_name || item.platform_display_name;
-});
-
-const year = computed(() =>
-  releaseYear(rom.value?.metadatum?.first_release_date),
-);
-
 const isFavorited = computed(() =>
-  rom.value ? collectionsStore.isFavorite(rom.value) : false,
+  rom.value ? collectionsStore.isFavorite(rom.value) === true : false,
 );
 
 const platformMeta = computed(() => {
@@ -383,86 +373,33 @@ function onRowPointerDown(e: PointerEvent) {
       <!-- COMPACT (phones / tablets): two lines plus the chevron; the
            columns move into the detail panel below. -->
       <template v-if="smAndDown">
-        <div class="game-list-row__compact r-list-compact" role="gridcell">
-          <div class="game-list-row__select">
-            <RCheckbox
-              v-if="!isStatic"
-              class="game-list-row__check"
-              :model-value="isSelected"
-              shape="circle"
-              size="sm"
-              color="primary"
-              bare
-              hide-details
-              decorative
-              @click="onCheckboxClick"
-            />
-          </div>
-
-          <div class="game-list-row__cover">
-            <GameCard
+        <GameFactTile
+          class="game-list-row__compact"
+          role="gridcell"
+          :rom="rom"
+          :webp="webp"
+          :show-platform="showPlatformColumn"
+          :selectable="!isStatic"
+          :selected="isSelected"
+          :favorited="isFavorited"
+          @select="onCheckboxClick"
+          @open="onRowClick"
+          @name-keydown="onRowKeydown"
+          @name-contextmenu="selectionInput.handleContextMenu"
+          @ratio="emit('ratio', $event)"
+        >
+          <template #badges>
+            <GameActionButton
+              v-if="hasStatus"
               :rom="rom"
-              size="xs"
-              :webp="webp"
-              decorative
-              :show-title="false"
-              :show-platform-icon="showPlatformColumn"
-              @ratio="emit('ratio', $event)"
+              action="status"
+              size="x-small"
+              variant="surface"
+              orientation="horizontal"
             />
-          </div>
-
-          <div class="r-list-compact__stack">
-            <a
-              :href="`/rom/${rom.id}`"
-              class="game-list-row__name"
-              @click="onRowClick"
-              @keydown="onRowKeydown"
-              @contextmenu="selectionInput.handleContextMenu"
-            >
-              {{ romName }}
-            </a>
-            <div class="r-list-compact__facts">
-              <template v-if="platformName">
-                <PlatformIcon
-                  class="game-list-row__facts-icon"
-                  :slug="rom.platform_slug"
-                  :fs-slug="rom.platform_fs_slug"
-                  :alt="platformName"
-                  :size="14"
-                  :show-tooltip="false"
-                />
-                <span>{{ platformName }}</span>
-              </template>
-              <span v-if="platformName && year" class="r-list-compact__dot"
-                >·</span
-              >
-              <span v-if="year">{{ year }}</span>
-              <template v-if="isFavorited">
-                <span v-if="platformName || year" class="r-list-compact__dot"
-                  >·</span
-                >
-                <RIcon
-                  icon="mdi-heart"
-                  size="11"
-                  class="game-list-row__fav"
-                  :aria-label="t('rom.favorite')"
-                />
-              </template>
-            </div>
-            <div class="game-list-row__badges" @click.stop>
-              <GameActionButton
-                v-if="hasStatus"
-                :rom="rom"
-                action="status"
-                size="x-small"
-                variant="surface"
-                orientation="horizontal"
-              />
-              <SiblingBadge :rom="rom" orientation="horizontal" />
-            </div>
-          </div>
-
-          <div class="game-list-row__actions" @click.stop>
+            <SiblingBadge :rom="rom" orientation="horizontal" />
+          </template>
+          <template #actions>
             <GameActionButton
               :rom="rom"
               action="more"
@@ -480,8 +417,8 @@ function onRowPointerDown(e: PointerEvent) {
             >
               <RIcon icon="mdi-chevron-down" size="18" />
             </button>
-          </div>
-        </div>
+          </template>
+        </GameFactTile>
 
         <div
           v-if="expanded"
@@ -856,24 +793,6 @@ function onRowPointerDown(e: PointerEvent) {
   flex: none;
   width: var(--r-list-select-w);
 }
-/* Two lines of title: most names fit whole, and the row keeps its height
-   (cover 64 + two lines + the facts line still sit inside it). */
-.game-list-row__compact .game-list-row__name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  line-height: 1.25;
-}
-.game-list-row__facts-icon,
-.game-list-row__fav {
-  flex-shrink: 0;
-}
-.game-list-row__fav {
-  color: var(--r-color-brand-primary);
-}
-
 .game-list-row__chevron {
   appearance: none;
   background: transparent;
