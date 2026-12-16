@@ -1,9 +1,6 @@
 import type { SpatialDirection } from "@/utils/spatialNav";
-import {
-  SEARCH2_WAYPOINTS,
-  type Search2LayoutCover,
-  type Search2Waypoint,
-} from "./Search2.layout";
+import type { WaypointsZone } from "@/waypoints/waypoints.entry";
+import type { Search2LayoutCover, Search2Waypoint } from "./Search2.layout";
 
 export type Search2NavigationDirection = SpatialDirection;
 
@@ -88,17 +85,10 @@ export function search2NavigationGridAreas(
     .join(" ");
 }
 
-export function search2NavigationOrder(
-  matrix: Search2NavigationMatrix,
-): Search2Waypoint[];
 export function search2NavigationOrder<W extends string>(
   matrix: Search2NavigationMatrix<W>,
   order: readonly W[],
-): W[];
-export function search2NavigationOrder(
-  matrix: Search2NavigationMatrix<string>,
-  order: readonly string[] = SEARCH2_WAYPOINTS,
-): string[] {
+): W[] {
   const present = new Set(matrix.flat());
   return order.filter((waypoint) => present.has(waypoint));
 }
@@ -137,29 +127,16 @@ export function search2NavigationNeighbor<W extends string>(
   return neighbors[0] ?? null;
 }
 
-export type Search2NavigationEntryRung =
-  "remembered" | "marked" | "content" | "chrome" | "area";
-
-export const SEARCH2_NAVIGATION_ENTRY_LADDER = [
-  "remembered",
-  "marked",
-  "content",
-  "chrome",
-  "area",
-] as const satisfies readonly Search2NavigationEntryRung[];
-
 export const SEARCH2_NAVIGATION_ZONE_ATTRIBUTE = "data-search2-zone";
-
-export type Search2NavigationZone = "chrome" | "content";
 
 export const SEARCH2_NAVIGATION_ZONE_MATRIX = [
   ["chrome"],
   ["content"],
-] as const satisfies Search2NavigationMatrix<Search2NavigationZone>;
+] as const satisfies Search2NavigationMatrix<WaypointsZone>;
 
 export function search2NavigationZoneMatrix(
   hasChrome: boolean,
-): Search2NavigationMatrix<Search2NavigationZone> {
+): Search2NavigationMatrix<WaypointsZone> {
   return SEARCH2_NAVIGATION_ZONE_MATRIX.filter(
     ([zone]) => hasChrome || zone !== "chrome",
   );
@@ -167,7 +144,7 @@ export function search2NavigationZoneMatrix(
 
 export function search2NavigationPath(
   waypoint: string,
-  zone?: Search2NavigationZone,
+  zone?: WaypointsZone,
 ): string {
   return zone ? `${waypoint}.${zone}` : waypoint;
 }
@@ -175,7 +152,7 @@ export function search2NavigationPath(
 export interface Search2NavigationHeader {
   role: "group";
   "aria-label": string;
-  [SEARCH2_NAVIGATION_ZONE_ATTRIBUTE]: Extract<Search2NavigationZone, "chrome">;
+  [SEARCH2_NAVIGATION_ZONE_ATTRIBUTE]: Extract<WaypointsZone, "chrome">;
 }
 
 export function search2NavigationHeader(
@@ -190,9 +167,9 @@ export function search2NavigationHeader(
 
 export const SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE = "data-search2-entry";
 
-export type Search2NavigationLastRung = "leave" | "stay";
+export type Search2NavigationLastStep = "leave" | "stay";
 
-export const SEARCH2_NAVIGATION_LAST_RUNG: Search2NavigationLastRung = "leave";
+export const SEARCH2_NAVIGATION_LAST_STEP: Search2NavigationLastStep = "leave";
 
 export type Search2NavigationBackStep =
   | "closeAdvancedSearch"
@@ -206,7 +183,7 @@ export interface Search2NavigationBackState {
   waypoint: Search2Waypoint | null;
   inSearchField: boolean;
   queryText: string;
-  lastRung: Search2NavigationLastRung;
+  lastStep: Search2NavigationLastStep;
 }
 
 export type Search2NavigationBackPlace =
@@ -217,7 +194,7 @@ export type Search2NavigationBackPlace =
   | "inQueryWithText"
   | "inQueryEmpty";
 
-export type Search2NavigationBackCheck = "queryHasText" | "leaveOnLastRung";
+export type Search2NavigationBackCheck = "queryHasText" | "leaveOnLastStep";
 
 export interface Search2NavigationBackMove {
   step: Search2NavigationBackStep;
@@ -237,7 +214,7 @@ const TO_QUERY = {
   otherwise: { step: "toQuery", goesTo: "inQueryEmpty" },
 } as const satisfies Search2NavigationBackRule;
 
-export const SEARCH2_NAVIGATION_BACK_LADDER = {
+export const SEARCH2_NAVIGATION_BACK_TABLE = {
   inAdvancedSearch: {
     otherwise: { step: "closeAdvancedSearch", goesTo: "whereItWas" },
   },
@@ -251,7 +228,7 @@ export const SEARCH2_NAVIGATION_BACK_LADDER = {
   },
   inQueryEmpty: {
     if: {
-      check: "leaveOnLastRung",
+      check: "leaveOnLastStep",
       then: { step: "leave", goesTo: "leftPage" },
     },
     otherwise: { step: "stay", goesTo: "inQueryEmpty" },
@@ -263,7 +240,7 @@ export const SEARCH2_NAVIGATION_BACK_LADDER = {
 
 const SEARCH2_NAVIGATION_BACK_CHECKS = {
   queryHasText: (state) => state.queryText !== "",
-  leaveOnLastRung: (state) => state.lastRung === "leave",
+  leaveOnLastStep: (state) => state.lastStep === "leave",
 } as const satisfies Record<
   Search2NavigationBackCheck,
   (state: Search2NavigationBackState) => boolean
@@ -284,7 +261,7 @@ export function search2NavigationBackMove(
   state: Search2NavigationBackState,
 ): Search2NavigationBackMove {
   const rule: Search2NavigationBackRule =
-    SEARCH2_NAVIGATION_BACK_LADDER[search2NavigationBackPlace(state)];
+    SEARCH2_NAVIGATION_BACK_TABLE[search2NavigationBackPlace(state)];
   if (rule.if && SEARCH2_NAVIGATION_BACK_CHECKS[rule.if.check](state)) {
     return rule.if.then;
   }

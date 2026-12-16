@@ -1,11 +1,11 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import * as Real from "./tutorial.real.stories";
+import * as Real from "@/views/Gallery/Search2/Search2.layout.hud.stories";
 
 type Story = typeof Real.BothPanelsOpen;
 
 const meta: typeof Real.default = {
   ...Real.default,
-  title: "Search2/Search2.navigation/test/Real layout",
+  title: "Search2/Search2.layout.hud/test",
 };
 
 export default meta;

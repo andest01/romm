@@ -8,7 +8,7 @@
 
 A **transition table**: the most common way to write a state machine without a library. One plain object, one entry per place you can be, each saying what B does there. No generics, no library, nothing to install.
 
-It lives in [Search2.navigation.ts](Search2.navigation.ts) as `SEARCH2_NAVIGATION_BACK_LADDER`.
+It lives in [Search2.navigation.ts](Search2.navigation.ts) as `SEARCH2_NAVIGATION_BACK_TABLE`.
 
 ## The places
 
@@ -40,7 +40,7 @@ outsideQuery: {
 | `if.check`  | a yes/no question about the page; its answer picks `then` over `otherwise`                                      |
 | `otherwise` | what happens when there's no `if`, or its check says no                                                         |
 
-The checks are a second small object, `SEARCH2_NAVIGATION_BACK_CHECKS`: `queryHasText` and `leaveOnLastRung`.
+The checks are a second small object, `SEARCH2_NAVIGATION_BACK_CHECKS`: `queryHasText` and `leaveOnLastStep`.
 
 ## How it runs
 
@@ -81,7 +81,7 @@ interface Search2Area {
 interface Search2NavigationPage {
   areas: Record<Search2Waypoint, Search2Area>;
   matrices: Record<"docked" | "hidden" | "covered", Search2NavigationMatrix>;
-  back: typeof SEARCH2_NAVIGATION_BACK_LADDER;
+  back: typeof SEARCH2_NAVIGATION_BACK_TABLE;
 }
 ```
 

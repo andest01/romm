@@ -1,18 +1,18 @@
 import type { Search2NavigationMatrix } from "@/views/Gallery/Search2/Search2.navigation";
 
-export interface Search2TutorialArea {
+export interface WaypointsTutorialArea {
   label: string;
   chrome?: readonly string[];
   content: readonly string[];
   entry?: string;
 }
 
-export interface Search2TutorialMap {
+export interface WaypointsTutorialMap {
   id: string;
   title: string;
   blurb: string;
   matrix: Search2NavigationMatrix<string>;
-  areas: Readonly<Record<string, Search2TutorialArea>>;
+  areas: Readonly<Record<string, WaypointsTutorialArea>>;
   home: string;
   columns?: string;
   rows?: string;
@@ -21,7 +21,7 @@ export interface Search2TutorialMap {
 const tiles = (count: number) =>
   Array.from({ length: count }, (_, i) => `Tile ${i + 1}`);
 
-export const SEARCH2_TUTORIAL_MAPS = {
+export const WAYPOINTS_TUTORIAL_MAPS = {
   classic: {
     id: "classic",
     title: "Classic",
@@ -170,18 +170,18 @@ export const SEARCH2_TUTORIAL_MAPS = {
       everything: { label: "Everything", content: tiles(16) },
     },
   },
-} as const satisfies Record<string, Search2TutorialMap>;
+} as const satisfies Record<string, WaypointsTutorialMap>;
 
-export type Search2TutorialMapId = keyof typeof SEARCH2_TUTORIAL_MAPS;
+export type WaypointsTutorialMapId = keyof typeof WAYPOINTS_TUTORIAL_MAPS;
 
-export const SEARCH2_TUTORIAL_MAP_IDS = Object.keys(
-  SEARCH2_TUTORIAL_MAPS,
-) as Search2TutorialMapId[];
+export const WAYPOINTS_TUTORIAL_MAP_IDS = Object.keys(
+  WAYPOINTS_TUTORIAL_MAPS,
+) as WaypointsTutorialMapId[];
 
-export function search2TutorialOrder(map: Search2TutorialMap): string[] {
+export function waypointsTutorialOrder(map: WaypointsTutorialMap): string[] {
   return [...new Set(map.matrix.flat())];
 }
 
-export function search2TutorialGridAreas(map: Search2TutorialMap): string {
+export function waypointsTutorialGridAreas(map: WaypointsTutorialMap): string {
   return map.matrix.map((row) => `"${row.join(" ")}"`).join(" ");
 }

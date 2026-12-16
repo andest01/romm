@@ -5,12 +5,12 @@ import {
   search2WaypointsIn,
   type Search2Waypoints,
 } from "@/views/Gallery/Search2/Search2.waypoints";
-import { Search2TutorialHud } from "./tutorial.hud";
-import { SEARCH2_TUTORIAL_STYLES } from "./tutorial.stage";
+import { WaypointsTutorialHud } from "@/waypoints/tutorial/tutorial.hud";
+import { WAYPOINTS_TUTORIAL_STYLES } from "@/waypoints/tutorial/tutorial.stage";
 
 const meta: typeof Playground.default = {
   ...Playground.default,
-  title: "Search2/Search2.navigation/Real layout",
+  title: "Search2/Search2.layout.hud",
   parameters: {
     ...Playground.default.parameters,
     docs: {
@@ -25,20 +25,20 @@ const meta: typeof Playground.default = {
     if (!render) throw new Error("The Playground story has no render");
     const playground = render(args, context);
     return {
-      components: { Playground: playground, Search2TutorialHud },
+      components: { Playground: playground, WaypointsTutorialHud },
       setup() {
         const host = useTemplateRef<HTMLElement>("host");
         const waypoints = shallowRef<Search2Waypoints<string> | null>(null);
         onMounted(() => {
           waypoints.value = search2WaypointsIn(host.value);
         });
-        return { waypoints, styles: SEARCH2_TUTORIAL_STYLES };
+        return { waypoints, styles: WAYPOINTS_TUTORIAL_STYLES };
       },
       template: `
         <div class="tutorial-room">
           <component is="style">{{ styles }}</component>
           <div ref="host" class="tutorial-real"><Playground /></div>
-          <Search2TutorialHud :waypoints="waypoints" />
+          <WaypointsTutorialHud :waypoints="waypoints" />
         </div>`,
     };
   },

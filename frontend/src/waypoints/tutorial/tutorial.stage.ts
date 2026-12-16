@@ -12,32 +12,33 @@ import {
   SEARCH2_WAYPOINT_ATTRIBUTE,
   useSearch2Waypoints,
 } from "@/views/Gallery/Search2/Search2.waypoints";
-import { Search2TutorialHud } from "@/views/Gallery/Search2/tutorial/tutorial.hud";
+import { WaypointsTutorialHud } from "@/waypoints/tutorial/tutorial.hud";
 import {
-  SEARCH2_TUTORIAL_KEY,
-  SEARCH2_TUTORIAL_KEY_STYLES,
-  SEARCH2_TUTORIAL_STATE_KEYS,
-} from "@/views/Gallery/Search2/tutorial/tutorial.key";
+  WAYPOINTS_TUTORIAL_KEY,
+  WAYPOINTS_TUTORIAL_KEY_STYLES,
+  WAYPOINTS_TUTORIAL_STATE_KEYS,
+} from "@/waypoints/tutorial/tutorial.key";
 import {
-  search2TutorialGridAreas,
-  search2TutorialOrder,
-  type Search2TutorialMap,
-} from "@/views/Gallery/Search2/tutorial/tutorial.maps";
+  waypointsTutorialGridAreas,
+  waypointsTutorialOrder,
+  type WaypointsTutorialMap,
+} from "@/waypoints/tutorial/tutorial.maps";
+import { useWaypointsFeel } from "@/waypoints/waypoints.feel";
 
-export interface Search2TutorialCallouts {
+export interface WaypointsTutorialCallouts {
   areas: boolean;
   zones: boolean;
   entries: boolean;
   focusKeys: boolean;
 }
 
-export const Search2TutorialStage = defineComponent({
-  name: "Search2TutorialStage",
-  components: { Search2TutorialHud },
+export const WaypointsTutorialStage = defineComponent({
+  name: "WaypointsTutorialStage",
+  components: { WaypointsTutorialHud },
   props: {
-    map: { type: Object as PropType<Search2TutorialMap>, required: true },
+    map: { type: Object as PropType<WaypointsTutorialMap>, required: true },
     callouts: {
-      type: Object as PropType<Search2TutorialCallouts>,
+      type: Object as PropType<WaypointsTutorialCallouts>,
       required: true,
     },
     showMatrix: { type: Boolean, default: true },
@@ -52,24 +53,26 @@ export const Search2TutorialStage = defineComponent({
 
     const waypoints = markRaw(
       useSearch2Waypoints(root, matrix, {
-        order: search2TutorialOrder(props.map),
+        order: waypointsTutorialOrder(props.map),
         arrive: () => undefined,
         panels: {},
         home: () => props.map.home,
       }),
     );
 
+    useWaypointsFeel(root);
+
     function onFocusin() {
       here.value = waypoints.waypointOf(document.activeElement);
     }
 
     const gridStyle = computed(() => ({
-      gridTemplateAreas: search2TutorialGridAreas(props.map),
+      gridTemplateAreas: waypointsTutorialGridAreas(props.map),
       gridTemplateColumns: props.map.columns ?? "",
       gridTemplateRows: props.map.rows ?? "",
     }));
 
-    const areaIds = computed(() => search2TutorialOrder(props.map));
+    const areaIds = computed(() => waypointsTutorialOrder(props.map));
 
     const calloutClasses = computed(() => ({
       "tutorial-stage--areas": props.callouts.areas,
@@ -83,7 +86,7 @@ export const Search2TutorialStage = defineComponent({
       search2NavigationHeader(`${props.map.areas[id]?.label ?? id} header`);
 
     return {
-      stateKeys: SEARCH2_TUTORIAL_STATE_KEYS,
+      stateKeys: WAYPOINTS_TUTORIAL_STATE_KEYS,
       titleId,
       header,
       SPATIAL_NAV_MANUAL_ATTRIBUTE,
@@ -93,7 +96,7 @@ export const Search2TutorialStage = defineComponent({
       gridStyle,
       areaIds,
       calloutClasses,
-      gridAreas: computed(() => search2TutorialGridAreas(props.map)),
+      gridAreas: computed(() => waypointsTutorialGridAreas(props.map)),
       onFocusin,
     };
   },
@@ -157,7 +160,7 @@ export const Search2TutorialStage = defineComponent({
           </div>
         </section>
       </main>
-      <Search2TutorialHud
+      <WaypointsTutorialHud
         :waypoints="waypoints"
         :grid-areas="gridAreas"
         :show-matrix="showMatrix"
@@ -170,9 +173,14 @@ export const Search2TutorialStage = defineComponent({
   `,
 });
 
-export const SEARCH2_TUTORIAL_STYLES = `
+export const WAYPOINTS_TUTORIAL_GLOBALS = {
+  viewport: { value: "", isRotated: false },
+  input: "live",
+};
+
+export const WAYPOINTS_TUTORIAL_STYLES = `
   .tutorial-room { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 480px; grid-template-rows: minmax(0, 1fr); gap: var(--r-space-4); height: 100vh; padding: var(--r-space-4); color: var(--r-color-fg); background: var(--r-color-bg); font-size: 16px; }
-  ${SEARCH2_TUTORIAL_KEY_STYLES}
+  ${WAYPOINTS_TUTORIAL_KEY_STYLES}
   .tutorial-marks { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
   .tutorial-mark { position: fixed; box-sizing: border-box; border-radius: var(--r-radius-sm); }
   .tutorial-mark__layer { position: absolute; inset: 0; border-radius: inherit; }
@@ -200,9 +208,9 @@ export const SEARCH2_TUTORIAL_STYLES = `
   .tutorial-control__label { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
   .tutorial-control:focus { outline: 3px solid var(--r-color-brand-primary); outline-offset: 2px; background: color-mix(in srgb, var(--r-color-brand-primary) 18%, var(--r-color-bg)); }
   .tutorial-stage--areas .tutorial-area::before { content: "area: " attr(data-search2-waypoint) / ""; position: absolute; inset-block-start: -0.9em; inset-inline-start: var(--r-space-3); z-index: 1; padding: 0 var(--r-space-2); font-size: 13px; font-weight: 700; color: var(--r-color-brand-on-primary); background: var(--r-color-brand-primary-solid); border-radius: var(--r-radius-sm); }
-  .tutorial-stage--zones [data-search2-zone] { position: relative; outline: 2px dotted ${SEARCH2_TUTORIAL_KEY.zone.color}; outline-offset: -3px; }
-  .tutorial-stage--zones [data-search2-zone]::after { content: "zone: " attr(data-search2-zone) / ""; position: absolute; inset-block-end: 2px; inset-inline-end: 6px; font-size: 12px; color: ${SEARCH2_TUTORIAL_KEY.zone.color}; pointer-events: none; }
-  .tutorial-stage--entries [data-search2-entry]::before { content: "entry mark" / ""; position: absolute; inset-block-start: -1.3em; inset-inline-start: 0; padding: 0 4px; font-size: 11px; font-weight: 700; color: var(--r-color-fg); background: var(--r-color-surface); border-inline-start: 4px solid ${SEARCH2_TUTORIAL_KEY.marked.color}; white-space: nowrap; }
+  .tutorial-stage--zones [data-search2-zone] { position: relative; outline: 2px dotted ${WAYPOINTS_TUTORIAL_KEY.zone.color}; outline-offset: -3px; }
+  .tutorial-stage--zones [data-search2-zone]::after { content: "zone: " attr(data-search2-zone) / ""; position: absolute; inset-block-end: 2px; inset-inline-end: 6px; font-size: 12px; color: ${WAYPOINTS_TUTORIAL_KEY.zone.color}; pointer-events: none; }
+  .tutorial-stage--entries [data-search2-entry]::before { content: "entry mark" / ""; position: absolute; inset-block-start: -1.3em; inset-inline-start: 0; padding: 0 4px; font-size: 11px; font-weight: 700; color: var(--r-color-fg); background: var(--r-color-surface); border-inline-start: 4px solid ${WAYPOINTS_TUTORIAL_KEY.marked.color}; white-space: nowrap; }
   .tutorial-stage--focus-keys [data-focus-key]::after { content: attr(data-focus-key) / ""; position: absolute; inset-block-start: 12px; inset-inline-end: 10px; font-size: 11px; color: var(--r-color-fg-secondary); }
   .tutorial-hud { display: flex; flex-direction: column; gap: var(--r-space-4); min-height: 0; overflow: auto; }
   .tutorial-hud__block { padding: var(--r-space-3); border: 1px solid var(--r-color-border); border-radius: var(--r-radius-md); background: var(--r-color-surface); }

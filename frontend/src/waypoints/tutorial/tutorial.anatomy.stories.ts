@@ -1,17 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { computed } from "vue";
 import {
-  SEARCH2_TUTORIAL_MAP_IDS,
-  SEARCH2_TUTORIAL_MAPS,
-  type Search2TutorialMapId,
+  WAYPOINTS_TUTORIAL_MAP_IDS,
+  WAYPOINTS_TUTORIAL_MAPS,
+  type WaypointsTutorialMapId,
 } from "./tutorial.maps";
 import {
-  SEARCH2_TUTORIAL_STYLES,
-  Search2TutorialStage,
+  WAYPOINTS_TUTORIAL_GLOBALS,
+  WAYPOINTS_TUTORIAL_STYLES,
+  WaypointsTutorialStage,
 } from "./tutorial.stage";
 
-interface Search2TutorialAnatomyArgs {
-  map: Search2TutorialMapId;
+interface WaypointsTutorialAnatomyArgs {
+  map: WaypointsTutorialMapId;
   areas: boolean;
   zones: boolean;
   entries: boolean;
@@ -22,8 +23,9 @@ interface Search2TutorialAnatomyArgs {
   showMarks: boolean;
 }
 
-const meta: Meta<Search2TutorialAnatomyArgs> = {
-  title: "Search2/Search2.navigation/Anatomy",
+const meta: Meta<WaypointsTutorialAnatomyArgs> = {
+  title: "Waypoints/Anatomy",
+  globals: WAYPOINTS_TUTORIAL_GLOBALS,
   args: {
     map: "classic",
     areas: true,
@@ -36,7 +38,7 @@ const meta: Meta<Search2TutorialAnatomyArgs> = {
     showMarks: true,
   },
   argTypes: {
-    map: { control: "select", options: SEARCH2_TUTORIAL_MAP_IDS },
+    map: { control: "select", options: WAYPOINTS_TUTORIAL_MAP_IDS },
     areas: { name: "callout: areas" },
     zones: { name: "callout: zones" },
     entries: { name: "callout: entry marks" },
@@ -56,21 +58,21 @@ const meta: Meta<Search2TutorialAnatomyArgs> = {
     },
   },
   render: (args) => ({
-    components: { Search2TutorialStage },
+    components: { WaypointsTutorialStage },
     setup() {
-      const map = computed(() => SEARCH2_TUTORIAL_MAPS[args.map]);
+      const map = computed(() => WAYPOINTS_TUTORIAL_MAPS[args.map]);
       const callouts = computed(() => ({
         areas: args.areas,
         zones: args.zones,
         entries: args.entries,
         focusKeys: args.focusKeys,
       }));
-      return { args, map, callouts, styles: SEARCH2_TUTORIAL_STYLES };
+      return { args, map, callouts, styles: WAYPOINTS_TUTORIAL_STYLES };
     },
     template: `
       <div>
         <component is="style">{{ styles }}</component>
-        <Search2TutorialStage
+        <WaypointsTutorialStage
           :key="map.id"
           :map="map"
           :callouts="callouts"
@@ -84,7 +86,7 @@ const meta: Meta<Search2TutorialAnatomyArgs> = {
 };
 
 export default meta;
-type Story = StoryObj<Search2TutorialAnatomyArgs>;
+type Story = StoryObj<WaypointsTutorialAnatomyArgs>;
 
 const describe = (story: string) => ({ docs: { description: { story } } });
 

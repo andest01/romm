@@ -7,58 +7,101 @@ import {
   watch,
   type PropType,
 } from "vue";
+import type { SpatialDirection } from "@/utils/spatialNav";
 import {
   SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE,
-  SEARCH2_NAVIGATION_ENTRY_LADDER,
   SEARCH2_NAVIGATION_ZONE_ATTRIBUTE,
   search2NavigationPath,
-  type Search2NavigationEntryRung,
-  type Search2NavigationZone,
 } from "@/views/Gallery/Search2/Search2.navigation";
 import type {
   Search2WaypointEntry,
   Search2Waypoints,
 } from "@/views/Gallery/Search2/Search2.waypoints";
 import {
-  SEARCH2_TUTORIAL_KEY,
-  SEARCH2_TUTORIAL_KEY_ORDER,
-  SEARCH2_TUTORIAL_STATE_ATTRIBUTE,
-  search2TutorialRungKey,
-  type Search2TutorialKey,
-} from "@/views/Gallery/Search2/tutorial/tutorial.key";
+  WAYPOINTS_TUTORIAL_KEY,
+  WAYPOINTS_TUTORIAL_KEY_ORDER,
+  WAYPOINTS_TUTORIAL_STATE_ATTRIBUTE,
+  waypointsTutorialRungKey,
+  type WaypointsTutorialKey,
+} from "@/waypoints/tutorial/tutorial.key";
+import {
+  WAYPOINTS_ENTRY_LADDER,
+  type WaypointsEntryRung,
+  type WaypointsZone,
+} from "@/waypoints/waypoints.entry";
+import {
+  WAYPOINTS_TRANSITION,
+  waypointsIsWall,
+  type WaypointsInput,
+  type WaypointsTransition,
+} from "@/waypoints/waypoints.events";
 
-const SEARCH2_TUTORIAL_HUD_KEYS: Readonly<Record<string, string>> = {
-  ArrowUp: "Up",
-  ArrowDown: "Down",
-  ArrowLeft: "Left",
-  ArrowRight: "Right",
-  F6: "F6",
-};
+const WAYPOINTS_TUTORIAL_HUD_DIRECTIONS = {
+  up: "Up",
+  down: "Down",
+  left: "Left",
+  right: "Right",
+} as const satisfies Record<SpatialDirection, string>;
 
-const SEARCH2_TUTORIAL_HUD_LOG_SIZE = 8;
+function waypointsTutorialHudInput(input: WaypointsInput): string {
+  switch (input.kind) {
+    case "arrow":
+      return WAYPOINTS_TUTORIAL_HUD_DIRECTIONS[input.direction];
+    case "jump":
+      return `Right stick ${WAYPOINTS_TUTORIAL_HUD_DIRECTIONS[input.direction]}`;
+    case "step":
+      return input.by === 1 ? "F6" : "Shift+F6";
+    case "back":
+      return `B ${input.step}`;
+  }
+}
 
-const SEARCH2_TUTORIAL_HUD_ZONE_PREFERENCE =
-  SEARCH2_NAVIGATION_ENTRY_LADDER.filter(
-    (rung): rung is Search2NavigationZone =>
-      rung === "content" || rung === "chrome",
-  );
+function waypointsTutorialHudLine(
+  transition: WaypointsTransition,
+): WaypointsTutorialHudLine<WaypointsTutorialKey> {
+  const { from, to, input, rung } = transition;
+  const key = waypointsTutorialHudInput(input);
+  if (waypointsIsWall(transition)) {
+    return { key: "wall", text: `${key}: wall, nothing that way` };
+  }
+  if (rung === null) {
+    return { key: "zone", text: `${key}: moved inside ${to.path}` };
+  }
+  const parts = [`${from.path ?? "outside"} → ${to.path}`];
+  const sameArea =
+    from.path !== null &&
+    to.path !== null &&
+    from.path.split(".")[0] === to.path.split(".")[0];
+  if (sameArea && from.path !== to.path) parts.push(`entered ${to.path}`);
+  parts.push(`entry ladder: ${rung}`);
+  return { key: "lands", text: `${key}: ${parts.join(", ")}` };
+}
 
-type Search2TutorialHudMarkKind = Exclude<Search2TutorialKey, "here" | "wall">;
+const WAYPOINTS_TUTORIAL_HUD_LOG_SIZE = 8;
 
-interface Search2TutorialHudLine<K extends Search2TutorialKey> {
+const WAYPOINTS_TUTORIAL_HUD_ZONE_PREFERENCE = WAYPOINTS_ENTRY_LADDER.filter(
+  (rung): rung is WaypointsZone => rung === "content" || rung === "chrome",
+);
+
+type WaypointsTutorialHudMarkKind = Exclude<
+  WaypointsTutorialKey,
+  "here" | "wall"
+>;
+
+interface WaypointsTutorialHudLine<K extends WaypointsTutorialKey> {
   key: K;
   text: string;
 }
 
-interface Search2TutorialHudMark {
+interface WaypointsTutorialHudMark {
   id: string;
-  kinds: Search2TutorialHudMarkKind[];
-  lines: Search2TutorialHudLine<Search2TutorialHudMarkKind>[];
+  kinds: WaypointsTutorialHudMarkKind[];
+  lines: WaypointsTutorialHudLine<WaypointsTutorialHudMarkKind>[];
   box: Record<"left" | "top" | "width" | "height", string>;
 }
 
-export const Search2TutorialHud = defineComponent({
-  name: "Search2TutorialHud",
+export const WaypointsTutorialHud = defineComponent({
+  name: "WaypointsTutorialHud",
   props: {
     waypoints: {
       type: Object as PropType<Search2Waypoints<string> | null>,
@@ -75,68 +118,26 @@ export const Search2TutorialHud = defineComponent({
     const here = ref<string | null>(null);
     const herePath = ref<string | null>(null);
     const tick = ref(0);
-    const rung = ref<Search2NavigationEntryRung | null>(null);
-    const log = ref<Search2TutorialHudLine<Search2TutorialKey>[]>([]);
-    let events: string[] = [];
+    const rung = ref<WaypointsEntryRung | null>(null);
+    const log = ref<WaypointsTutorialHudLine<WaypointsTutorialKey>[]>([]);
 
     watch(
       () => props.waypoints,
-      (waypoints, _, onCleanup) => {
-        tick.value++;
-        if (!waypoints) return;
-        onCleanup(
-          waypoints.observe((event) => {
-            if (event.kind === "arrived") {
-              events.push(`arrived in ${event.waypoint}`);
-              return;
-            }
-            rung.value = event.rung;
-            if (event.zone) {
-              events.push(
-                `entered ${search2NavigationPath(event.waypoint, event.zone)}`,
-              );
-            }
-            events.push(`entry ladder: ${event.rung}`);
-          }),
-        );
-      },
+      () => tick.value++,
       { immediate: true },
     );
 
-    const write = (key: Search2TutorialKey, text: string) => {
-      log.value = [{ key, text }, ...log.value].slice(
+    useEventListener(document, WAYPOINTS_TRANSITION, (event) => {
+      const waypoints = props.waypoints;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!waypoints || waypoints.waypointOf(target) === null) return;
+      if (event.detail.rung !== null) rung.value = event.detail.rung;
+      log.value = [waypointsTutorialHudLine(event.detail), ...log.value].slice(
         0,
-        SEARCH2_TUTORIAL_HUD_LOG_SIZE,
+        WAYPOINTS_TUTORIAL_HUD_LOG_SIZE,
       );
-    };
-
-    useEventListener(
-      document,
-      "keydown",
-      (event: KeyboardEvent) => {
-        const waypoints = props.waypoints;
-        const key = SEARCH2_TUTORIAL_HUD_KEYS[event.key];
-        const before = document.activeElement;
-        if (!waypoints || !key || waypoints.waypointOf(before) === null) {
-          return;
-        }
-        const from = waypoints.pathOf(before);
-        events = [];
-        setTimeout(() => {
-          const after = document.activeElement;
-          const to = waypoints.pathOf(after);
-          if (after === before) write("wall", `${key}: wall, nothing that way`);
-          else if (events.length > 0) {
-            write(
-              "lands",
-              `${key}: ${from ?? "outside"} → ${to}, ${events.join(", ")}`,
-            );
-          } else write("zone", `${key}: moved inside ${to}`);
-          tick.value++;
-        });
-      },
-      { capture: true },
-    );
+      tick.value++;
+    });
 
     useEventListener(document, "focusin", () => {
       const waypoints = props.waypoints;
@@ -168,7 +169,7 @@ export const Search2TutorialHud = defineComponent({
         lands: nameOf(entry.element, area),
         path: search2NavigationPath(area, entry.zone ?? undefined),
         rung: entry.rung,
-        key: search2TutorialRungKey(entry.rung),
+        key: waypointsTutorialRungKey(entry.rung),
       };
 
     const cells = computed(() => {
@@ -198,13 +199,13 @@ export const Search2TutorialHud = defineComponent({
         .flat()
         .map((zone) => ({
           path: search2NavigationPath(area, zone),
-          rank: SEARCH2_TUTORIAL_HUD_ZONE_PREFERENCE.indexOf(zone) + 1,
+          rank: WAYPOINTS_TUTORIAL_HUD_ZONE_PREFERENCE.indexOf(zone) + 1,
           entry: describe(area, waypoints.peekZone(area, zone)),
           remembers: nameOf(waypoints.rememberedInZone(area, zone), area),
         }));
     });
 
-    const marks = ref<Search2TutorialHudMark[]>([]);
+    const marks = ref<WaypointsTutorialHudMark[]>([]);
 
     function measure() {
       const waypoints = props.waypoints;
@@ -213,10 +214,10 @@ export const Search2TutorialHud = defineComponent({
         marks.value = [];
         return;
       }
-      const byElement = new Map<HTMLElement, Search2TutorialHudMark>();
+      const byElement = new Map<HTMLElement, WaypointsTutorialHudMark>();
       const add = (
         element: HTMLElement | null,
-        key: Search2TutorialHudMarkKind,
+        key: WaypointsTutorialHudMarkKind,
         text: string,
       ) => {
         if (!element) return;
@@ -279,7 +280,7 @@ export const Search2TutorialHud = defineComponent({
         const states = mark.kinds.filter((kind) => kind !== "zone");
         if (states.length === 0) continue;
         element.setAttribute(
-          SEARCH2_TUTORIAL_STATE_ATTRIBUTE,
+          WAYPOINTS_TUTORIAL_STATE_ATTRIBUTE,
           states.join(" "),
         );
         stamped.add(element);
@@ -295,7 +296,7 @@ export const Search2TutorialHud = defineComponent({
     function unstamp(keep: Set<HTMLElement> = new Set()) {
       for (const element of stampedLast) {
         if (!keep.has(element)) {
-          element.removeAttribute(SEARCH2_TUTORIAL_STATE_ATTRIBUTE);
+          element.removeAttribute(WAYPOINTS_TUTORIAL_STATE_ATTRIBUTE);
         }
       }
       stampedLast = keep;
@@ -312,10 +313,10 @@ export const Search2TutorialHud = defineComponent({
     });
 
     return {
-      key: SEARCH2_TUTORIAL_KEY,
-      keyOrder: SEARCH2_TUTORIAL_KEY_ORDER,
-      rungKey: search2TutorialRungKey,
-      ladder: SEARCH2_NAVIGATION_ENTRY_LADDER,
+      key: WAYPOINTS_TUTORIAL_KEY,
+      keyOrder: WAYPOINTS_TUTORIAL_KEY_ORDER,
+      rungKey: waypointsTutorialRungKey,
+      ladder: WAYPOINTS_ENTRY_LADDER,
       here,
       herePath,
       cells,

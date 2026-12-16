@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import { SEARCH2_TUTORIAL_GLOSSARY } from "./tutorial.glossary";
+import { WAYPOINTS_TUTORIAL_GLOSSARY } from "./tutorial.glossary";
 import {
-  SEARCH2_TUTORIAL_KEY,
-  SEARCH2_TUTORIAL_KEY_ORDER,
-  SEARCH2_TUTORIAL_KEY_STYLES,
+  WAYPOINTS_TUTORIAL_KEY,
+  WAYPOINTS_TUTORIAL_KEY_ORDER,
+  WAYPOINTS_TUTORIAL_KEY_STYLES,
 } from "./tutorial.key";
+import { WAYPOINTS_TUTORIAL_GLOBALS } from "./tutorial.stage";
 
-const SEARCH2_TUTORIAL_GLOSSARY_STYLES = `
-  ${SEARCH2_TUTORIAL_KEY_STYLES}
+const WAYPOINTS_TUTORIAL_GLOSSARY_STYLES = `
+  ${WAYPOINTS_TUTORIAL_KEY_STYLES}
   .tutorial-glossary { box-sizing: border-box; min-height: 100vh; padding: var(--r-space-5) var(--r-space-6); color: var(--r-color-fg); background: var(--r-color-bg); font-size: 16px; }
   .tutorial-glossary h1 { margin: 0 0 var(--r-space-1); font-size: 32px; }
   .tutorial-glossary__lede { margin: 0 0 var(--r-space-5); max-width: 60ch; color: var(--r-color-fg-secondary); }
@@ -29,7 +30,8 @@ const SEARCH2_TUTORIAL_GLOSSARY_STYLES = `
 `;
 
 const meta: Meta = {
-  title: "Search2/Search2.navigation/Glossary",
+  title: "Waypoints/Glossary",
+  globals: WAYPOINTS_TUTORIAL_GLOBALS,
   parameters: { layout: "fullscreen" },
 };
 
@@ -39,10 +41,10 @@ export const Glossary: StoryObj = {
   render: () => ({
     setup() {
       return {
-        groups: SEARCH2_TUTORIAL_GLOSSARY,
-        key: SEARCH2_TUTORIAL_KEY,
-        keyOrder: SEARCH2_TUTORIAL_KEY_ORDER,
-        styles: SEARCH2_TUTORIAL_GLOSSARY_STYLES,
+        groups: WAYPOINTS_TUTORIAL_GLOSSARY,
+        key: WAYPOINTS_TUTORIAL_KEY,
+        keyOrder: WAYPOINTS_TUTORIAL_KEY_ORDER,
+        styles: WAYPOINTS_TUTORIAL_GLOSSARY_STYLES,
       };
     },
     template: `

@@ -5,7 +5,7 @@ type Story = typeof Levels.Levels;
 
 const meta: typeof Levels.default = {
   ...Levels.default,
-  title: "Search2/Search2.navigation/test/Levels",
+  title: "Waypoints/test/Levels",
 };
 
 export default meta;

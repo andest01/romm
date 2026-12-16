@@ -15,7 +15,7 @@ A plan for teaching the Search2 navigation system to people, and for selling it 
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | HTML                        | zones (`data-search2-zone="chrome"`), entry marks (`data-search2-entry`), focus keys (`data-focus-key`), landmarks and labels |
 | CSS                         | the grid, generated from the matrix; frames, dimming and rings gated on `data-input`                                          |
-| Data (TypeScript constants) | the matrix, the entry ladder, the back ladder                                                                                 |
+| Data (TypeScript constants) | the matrix, the entry ladder, the back table                                                                                  |
 | JavaScript                  | reads the data and moves focus; nothing else                                                                                  |
 
 An "inspect" toggle in the tutorial overlays each element's `data-*` attributes on the stage, so people see the structure is in the markup.
@@ -65,7 +65,7 @@ Show the parts and their names before any rules. Each lesson is a live stage wit
 5. Memory: leave from tile 7, come back to tile 7; focus keys survive re-renders
 6. The entry ladder, with the active rung lit
 7. Recovery: the focused control vanishes or disables
-8. The back ladder as a state machine you can watch
+8. The back table as a state machine you can watch
 9. Covers and the escape stack
 10. The cone: why "right" can mean up and right (the Close bug, as a lesson)
 11. Modality: rings only for keyboard and pad
@@ -116,9 +116,9 @@ One line per term. Where the code uses two words for one idea, the glossary pick
 | Rung            | One step of a ladder.                                                                                         |
 | Recovery        | Putting focus back in an area when the focused control vanishes or is disabled.                               |
 | Home            | The area pad focus lands on when nothing has focus.                                                           |
-| Back ladder     | What B and Escape do, by where you are: close the panel, go to the search box, clear it, leave the page.      |
-| Place           | Where you are, as the back ladder sees it (in details, in the query with text, and so on).                    |
-| Last rung       | What the back ladder does at the very end: leave the page, or stay.                                           |
+| Back table      | What B and Escape do, by where you are: close the panel, go to the search box, clear it, leave the page.      |
+| Place           | Where you are, as the back table sees it (in details, in the query with text, and so on).                     |
+| Last step       | What the back table does at the very end: leave the page, or stay.                                            |
 | Docked          | A panel beside the games.                                                                                     |
 | Cover           | A panel over the games, on smaller screens.                                                                   |
 | Escape stack    | The open overlays, top first. Escape and B close only the top one.                                            |
@@ -137,13 +137,13 @@ Candidate forms:
 1. **Exploded layers.** The layout drawn as stacked layers pulled apart: HTML structure (areas, zones, marks), the CSS grid, the data (matrix, ladders), and a thin JavaScript layer on top. Shows the "less JavaScript" split at a glance.
 2. **One press, traced.** A single D-pad press as a path from the controller to a focused control, branching at each decision: claimed, moved inside, wall, crossed, which rung.
 3. **Subway map.** Areas as stations, neighbors as lines, walls as line ends, jumps as express lines. Easy to read, but it hides the inside-an-area level.
-4. **State machine.** The back ladder alone, as places and steps.
+4. **State machine.** The back table alone, as places and steps.
 
 Proposed poster, three bands:
 
 - **Top: anatomy.** The exploded layers, labelled with glossary terms.
 - **Middle: a press, traced.** The path from controller to focus, with the entry ladder as a small vertical ladder where the path lands.
-- **Bottom: ladders and glossary.** The entry ladder and back ladder side by side, and a strip of the ten most important terms.
+- **Bottom: ladders and glossary.** The entry ladder and back table side by side, and a strip of the ten most important terms.
 
 The poster's labels use the glossary's words exactly, and the tutorial's chapter titles match the poster's labels, so a reader can go from the picture to the chapter.
 

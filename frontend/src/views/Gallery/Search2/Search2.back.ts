@@ -3,7 +3,7 @@ import { isTextField } from "@/composables/useSpatialNav";
 import { focusFromInput } from "@/utils/autofocus";
 import { FOCUSABLE_SELECTOR } from "@/utils/spatialNav";
 import {
-  SEARCH2_NAVIGATION_LAST_RUNG,
+  SEARCH2_NAVIGATION_LAST_STEP,
   search2NavigationBackStep,
   type Search2NavigationBackStep,
 } from "@/views/Gallery/Search2/Search2.navigation";
@@ -59,11 +59,11 @@ export function useSearch2Back(
       waypoint,
       inSearchField: active !== null && active === searchField(),
       queryText: queryText(),
-      lastRung: SEARCH2_NAVIGATION_LAST_RUNG,
+      lastStep: SEARCH2_NAVIGATION_LAST_STEP,
     });
     if (step === "leave") return;
     event.preventDefault();
-    steps[step]();
+    void waypoints.transition({ kind: "back", step }, steps[step]);
   }
 
   onMounted(() => root.value?.addEventListener("keydown", onBack));

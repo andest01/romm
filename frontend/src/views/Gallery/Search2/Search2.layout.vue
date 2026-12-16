@@ -21,6 +21,7 @@ import {
   useSearch2Waypoints,
 } from "@/views/Gallery/Search2/Search2.waypoints";
 import { SEARCH2_DETAILS_VIEWS } from "@/views/Gallery/Search2/details/details";
+import { useWaypointsFeel } from "@/waypoints/waypoints.feel";
 
 defineOptions({ inheritAttrs: false });
 
@@ -73,6 +74,8 @@ const waypoints = useSearch2Waypoints(root, matrix, {
   panels: { advancedSearch: advancedSearchRevealed, details: detailsRevealed },
   home: () => (cover.value === "none" ? "games" : cover.value),
 });
+
+useWaypointsFeel(root);
 
 useSearch2Back(root, waypoints, {
   queryText: () => props.queryText,

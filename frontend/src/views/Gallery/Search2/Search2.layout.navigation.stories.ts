@@ -22,6 +22,7 @@ import {
   FOCUSABLE_SELECTOR,
   type SpatialDirection,
 } from "@/utils/spatialNav";
+import { waypointsRumble, waypointsShake } from "@/waypoints/waypoints.feel";
 import {
   SEARCH2_WAYPOINTS,
   type Search2LayoutProps,
@@ -38,7 +39,7 @@ import {
   search2NavigationNeighbors,
   search2NavigationOrder,
   type Search2NavigationBackStep,
-  type Search2NavigationLastRung,
+  type Search2NavigationLastStep,
 } from "./Search2.navigation";
 import { SEARCH2_WAYPOINT_ATTRIBUTE } from "./Search2.waypoints";
 
@@ -80,13 +81,6 @@ const X_LABELS = {
   games: "Shuffle",
   details: "Favorite",
 } as const satisfies Record<Search2Waypoint, string>;
-
-const WALL_NUDGE = {
-  up: [0, -4],
-  down: [0, 4],
-  left: [-4, 0],
-  right: [4, 0],
-} as const satisfies Record<SpatialDirection, readonly [number, number]>;
 
 type Search2NavigationLabEngine = "script" | "focusgroup";
 
@@ -143,18 +137,6 @@ function labelOf(el: Element | null): string {
   );
 }
 
-function rumble() {
-  for (const pad of navigator.getGamepads?.() ?? []) {
-    void pad?.vibrationActuator
-      ?.playEffect("dual-rumble", {
-        duration: 60,
-        strongMagnitude: 0.4,
-        weakMagnitude: 0.2,
-      })
-      .catch(() => undefined);
-  }
-}
-
 const areaStyle: CSSProperties = {
   display: "flex",
   gap: "var(--r-space-2)",
@@ -178,8 +160,8 @@ const Search2NavigationLab = defineComponent({
       type: String as PropType<Search2LayoutStatus>,
       default: "revealed",
     },
-    lastRung: {
-      type: String as PropType<Search2NavigationLastRung>,
+    lastStep: {
+      type: String as PropType<Search2NavigationLastStep>,
       default: "stay",
     },
     declared: { type: Boolean, default: true },
@@ -217,13 +199,15 @@ const Search2NavigationLab = defineComponent({
         detailsRevealed: false,
       }),
     );
-    const matrixOrder = computed(() => search2NavigationOrder(matrix.value));
+    const matrixOrder = computed(() =>
+      search2NavigationOrder(matrix.value, SEARCH2_WAYPOINTS),
+    );
     const backStep = computed(() =>
       search2NavigationBackStep({
         waypoint: current.value,
         inSearchField: inSearchField.value,
         queryText: queryText.value,
-        lastRung: props.lastRung,
+        lastStep: props.lastStep,
       }),
     );
     const promptItems = computed(() => {
@@ -320,20 +304,9 @@ const Search2NavigationLab = defineComponent({
 
     function wall(waypoint: Search2Waypoint, direction: SpatialDirection) {
       say(`wall: ${direction} from ${waypoint}`);
-      rumble();
+      waypointsRumble();
       const frame = frameOf(waypoint);
-      if (!frame || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        return;
-      }
-      const [x, y] = WALL_NUDGE[direction];
-      frame.animate(
-        [
-          { translate: "0 0" },
-          { translate: `${x}px ${y}px` },
-          { translate: "0 0" },
-        ],
-        { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-      );
+      if (frame) waypointsShake(frame, direction);
     }
 
     function onBack(event: KeyboardEvent) {
@@ -880,13 +853,13 @@ const meta: Meta<typeof Search2NavigationLab> = {
     docs: {
       description: {
         component:
-          "Lo-fi experiments for Search2's navigation contract. The real Search2 layout with placeholder areas; the lab prototypes declared neighbors, area memory, walls, the back ladder and Y. See Search2.navigation.notes.md.",
+          "Lo-fi experiments for Search2's navigation contract. The real Search2 layout with placeholder areas; the lab prototypes declared neighbors, area memory, walls, the back table and Y. See Search2.navigation.notes.md.",
       },
     },
   },
   args: {
     initialStatus: "revealed",
-    lastRung: "stay",
+    lastStep: "stay",
     engine: "script",
     entry: false,
     emptyGames: false,
@@ -896,7 +869,7 @@ const meta: Meta<typeof Search2NavigationLab> = {
   },
   argTypes: {
     initialStatus: { control: "inline-radio", options: ["revealed", "hidden"] },
-    lastRung: { control: "inline-radio", options: ["stay", "leave"] },
+    lastStep: { control: "inline-radio", options: ["stay", "leave"] },
     declared: { control: false },
     engine: { control: "inline-radio", options: ["script", "focusgroup"] },
     label: { control: false },
@@ -1061,10 +1034,10 @@ export const Walls: Story = {
   },
 };
 
-export const BackLadder: Story = {
-  args: { lastRung: "leave" },
+export const BackTable: Story = {
+  args: { lastStep: "leave" },
   parameters: describe(
-    "B walks toward home before it leaves: games → search box → clear the text → the last rung. Flip lastRung to compare leave and stay.",
+    "B walks toward home before it leaves: games → search box → clear the text → the last step. Flip lastStep to compare leave and stay.",
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -1153,7 +1126,7 @@ export const EmptyArea: Story = {
 export const PromptBar: Story = {
   args: { prompts: true },
   parameters: describe(
-    "A console-style prompt bar for the current area. B's label comes from the back ladder, so it always says what B will do. In the app it shows in pad mode only.",
+    "A console-style prompt bar for the current area. B's label comes from the back table, so it always says what B will do. In the app it shows in pad mode only.",
   ),
 };
 

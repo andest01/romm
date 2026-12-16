@@ -10,7 +10,7 @@ How a gamer moves around Search2, written down exactly as it works today.
 | ------------------------------------------------ | ------------------------------------------------ | ----------------------- |
 | The rules (pure, no Vue)                         | `Search2.navigation.ts`                          | Built, unit tested      |
 | Area jumps (F6, LT / RT), landmarks, focus frame | `Search2.layout.vue`, `Search2.waypoints.ts`     | Built, in the layout    |
-| D-pad crossing, memory, walls, back ladder, Y    | `Search2.layout.navigation.stories.ts` (the lab) | Prototype, stories only |
+| D-pad crossing, memory, walls, back table, Y     | `Search2.layout.navigation.stories.ts` (the lab) | Prototype, stories only |
 
 ## 1. Why
 
@@ -73,7 +73,7 @@ flowchart TD
   K[Key press] --> C{Already claimed?}
   C -- yes --> Z[Leave it alone]
   C -- no --> E{Escape / pad B?}
-  E -- yes --> B[Back ladder, section 5]
+  E -- yes --> B[Back table, section 5]
   E -- no --> R{Arrow key?}
   R -- no --> Z
   R -- yes --> T{Left / right in a text field?}
@@ -113,7 +113,7 @@ sequenceDiagram
   Note over P,G: Focus is on Game 9 again
 ```
 
-## 5. The back ladder
+## 5. The back table
 
 B always walks one rung toward home and says in advance what it will do (`B will:` in the HUD, the B label in the prompt bar). `search2NavigationBackStep` decides the rung.
 
@@ -127,8 +127,8 @@ stateDiagram-v2
   Covered --> Elsewhere: B closes the advanced search
   Elsewhere --> QueryWithText: B goes to the query
   QueryWithText --> QueryEmpty: B clears the text
-  QueryEmpty --> Left: B, if lastRung is "leave"
-  QueryEmpty --> QueryEmpty: B, if lastRung is "stay" (wall)
+  QueryEmpty --> Left: B, if lastStep is "leave"
+  QueryEmpty --> QueryEmpty: B, if lastStep is "stay" (wall)
   Left --> [*]
 ```
 
@@ -151,7 +151,7 @@ In keyboard and pad modes only, the area holding focus gets a thin full ring, an
 ## 8. Safety rules
 
 - **Never trap.** Every area is reachable, and an empty area still takes focus.
-- **Never leave silently.** B leaves the page only from the last rung, and only if that rung is "leave".
+- **Never leave silently.** B leaves the page only from the last step, and only if that rung is "leave".
 - **Never focus a hidden control.** The covered games drop out of the matrix.
 - **Never steal a key a widget claimed.**
 - **A reload never loses your place.**
@@ -190,7 +190,7 @@ What navigation needs from the store, and where the store comes up short:
 
 ## 10. Open decisions (settle them by playing the stories)
 
-- B's last rung: leave the page, or stay at the empty query (`BackLadder`, the `lastRung` control).
+- B's last step: leave the page, or stay at the empty query (`BackTable`, the `lastStep` control).
 - Do Y and X mean the right things (`VirtualPad`, `PromptBar`)?
 - Edge logic in Search2 only, or a `nav:edge` hook in `useSpatialNav` for the whole app?
 - The prompt bar now or later?
@@ -200,7 +200,7 @@ What navigation needs from the store, and where the store comes up short:
 - **P0 (done):** this spec, the pure rules, the lab stories, and the panel focus treatment.
 - **P1:** the layout's CSS areas come from the matrix, and D-pad edges cross to declared neighbors.
 - **P2:** memory and entry points in the layout; the games' memory reads `activeRomId`.
-- **P3:** the back ladder and Y (a `toggleAdvancedSearch` emit), plus the store's `clearQuery`.
+- **P3:** the back table and Y (a `toggleAdvancedSearch` emit), plus the store's `clearQuery`.
 - **P4:** the prompt bar and the gliding frame.
 - **P5:** propose `nav:edge` upstream to `useSpatialNav`.
 
@@ -217,7 +217,7 @@ What navigation needs from the store, and where the store comes up short:
 | EntryPoints            | → from a filter lands on Game 1                                                                      |
 | MemorySurvivesReorder  | X on a game, and focus follows it                                                                    |
 | Walls                  | ← from a filter, ↑ from the search box                                                               |
-| BackLadder             | Type, focus a game, press Escape four times                                                          |
+| BackTable              | Type, focus a game, press Escape four times                                                          |
 | YTogglesAdvancedSearch | Y three times from a game                                                                            |
 | AdvancedSearchHidden   | ← from Game 1 is a wall                                                                              |
 | EmptyArea              | → into empty games, then ↑                                                                           |

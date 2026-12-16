@@ -46,7 +46,7 @@ export const AreaMemory: Story = { ...Script.AreaMemory };
 export const EntryPoints: Story = { ...Script.EntryPoints };
 export const MemorySurvivesReorder: Story = { ...Script.MemorySurvivesReorder };
 export const Walls: Story = { ...Script.Walls };
-export const BackLadder: Story = { ...Script.BackLadder };
+export const BackTable: Story = { ...Script.BackTable };
 export const YTogglesAdvancedSearch: Story = {
   ...Script.YTogglesAdvancedSearch,
 };

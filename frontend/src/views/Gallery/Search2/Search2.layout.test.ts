@@ -2,6 +2,10 @@ import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { h, nextTick, ref } from "vue";
 import { useInputModality } from "@/composables/useInputModality";
+import {
+  WAYPOINTS_TRANSITION,
+  type WaypointsTransition,
+} from "@/waypoints/waypoints.events";
 import type { Search2LayoutStatus } from "./Search2.layout";
 import Search2Layout from "./Search2.layout.vue";
 
@@ -701,6 +705,58 @@ describe("Search2.layout right stick", () => {
     flick("left");
 
     expect(focusedWaypoint()).toBe("advancedSearch");
+  });
+
+  describe("resuming where you left off", () => {
+    const gamesButton = () => {
+      const el = document.querySelector<HTMLElement>(".probe-games");
+      if (!el) throw new Error("games did not render");
+      return el;
+    };
+    const settle = () => new Promise((done) => setTimeout(done, 0));
+
+    it("lands on the remembered control when it jumps back into an area", async () => {
+      mountLayout("hidden");
+      await nextTick();
+      gamesButton().focus();
+
+      flick("up");
+      expect(focusedWaypoint()).toBe("query");
+      flick("down");
+
+      expect(document.activeElement).toBe(gamesButton());
+    });
+
+    it("lands on the area itself when the area remembers nothing", () => {
+      mountLayout("hidden");
+      press("F6");
+      expect(focusedWaypoint()).toBe("query");
+
+      flick("down");
+
+      expect(focusedWaypoint()).toBe("games");
+    });
+
+    it("reports the resume as the remembered rung of a jump", async () => {
+      mountLayout("hidden");
+      await nextTick();
+      gamesButton().focus();
+      flick("up");
+      await settle();
+      const seen: WaypointsTransition[] = [];
+      const listen = (event: CustomEvent<WaypointsTransition>) =>
+        seen.push(event.detail);
+      document.addEventListener(WAYPOINTS_TRANSITION, listen);
+
+      flick("down");
+      await settle();
+      document.removeEventListener(WAYPOINTS_TRANSITION, listen);
+
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.input).toEqual({ kind: "jump", direction: "down" });
+      expect(seen[0]?.rung).toBe("remembered");
+      expect(seen[0]?.to.element).toBe(gamesButton());
+    });
   });
 
   it("jumps into the cover on a phone", () => {

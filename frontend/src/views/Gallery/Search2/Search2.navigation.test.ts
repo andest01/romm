@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SEARCH2_WAYPOINTS } from "./Search2.layout";
 import layoutSource from "./Search2.layout.vue?raw";
 import {
   SEARCH2_NAVIGATION_AREA_NAMES,
@@ -56,7 +57,10 @@ describe("Search2.navigation matrices", () => {
       SEARCH2_NAVIGATION_MATRIX_DETAILS_DOCKED,
       SEARCH2_NAVIGATION_MATRIX_DETAILS_COVERED,
     ]) {
-      for (const waypoint of search2NavigationOrder(matrix)) {
+      for (const waypoint of search2NavigationOrder(
+        matrix,
+        SEARCH2_WAYPOINTS,
+      )) {
         expect(layoutSource).toContain(
           `grid-area: ${SEARCH2_NAVIGATION_AREA_NAMES[waypoint]};`,
         );
@@ -66,20 +70,26 @@ describe("Search2.navigation matrices", () => {
 
   it("puts details last, so F6 still runs query, filters, games, details", () => {
     expect(
-      search2NavigationOrder(SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED),
+      search2NavigationOrder(
+        SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED,
+        SEARCH2_WAYPOINTS,
+      ),
     ).toEqual(["query", "advancedSearch", "games", "details"]);
   });
 
   it("orders waypoints by the waypoint list, not by where they sit", () => {
-    expect(search2NavigationOrder(SEARCH2_NAVIGATION_MATRIX_DOCKED)).toEqual([
-      "query",
-      "advancedSearch",
-      "games",
-    ]);
-    expect(search2NavigationOrder(SEARCH2_NAVIGATION_MATRIX_COVERED)).toEqual([
-      "query",
-      "advancedSearch",
-    ]);
+    expect(
+      search2NavigationOrder(
+        SEARCH2_NAVIGATION_MATRIX_DOCKED,
+        SEARCH2_WAYPOINTS,
+      ),
+    ).toEqual(["query", "advancedSearch", "games"]);
+    expect(
+      search2NavigationOrder(
+        SEARCH2_NAVIGATION_MATRIX_COVERED,
+        SEARCH2_WAYPOINTS,
+      ),
+    ).toEqual(["query", "advancedSearch"]);
   });
 });
 
@@ -176,12 +186,12 @@ describe("Search2.navigation neighbors", () => {
   });
 });
 
-describe("Search2.navigation back ladder", () => {
+describe("Search2.navigation back table", () => {
   const base: Search2NavigationBackState = {
     waypoint: "games",
     inSearchField: false,
     queryText: "zelda",
-    lastRung: "stay",
+    lastStep: "stay",
   };
   const inField: Search2NavigationBackState = {
     ...base,
@@ -219,7 +229,7 @@ describe("Search2.navigation back ladder", () => {
   it("ends on the chosen last rung", () => {
     const empty = { ...inField, queryText: "" };
     expect(search2NavigationBackStep(empty)).toBe("stay");
-    expect(search2NavigationBackStep({ ...empty, lastRung: "leave" })).toBe(
+    expect(search2NavigationBackStep({ ...empty, lastStep: "leave" })).toBe(
       "leave",
     );
   });

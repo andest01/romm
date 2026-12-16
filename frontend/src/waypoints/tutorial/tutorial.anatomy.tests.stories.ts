@@ -1,11 +1,16 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import {
+  WAYPOINTS_TRANSITION,
+  waypointsIsWall,
+  type WaypointsTransition,
+} from "@/waypoints/waypoints.events";
 import * as Anatomy from "./tutorial.anatomy.stories";
 
 type Story = typeof Anatomy.APress;
 
 const meta: typeof Anatomy.default = {
   ...Anatomy.default,
-  title: "Search2/Search2.navigation/test/Anatomy",
+  title: "Waypoints/test/Anatomy",
   args: { ...Anatomy.default.args, showLadder: true, showLog: true },
 };
 
@@ -199,6 +204,60 @@ export const RegionsHoldHeaderGroups: Story = {
     await expect(
       canvas.queryByRole("complementary", { name: "What the engine sees" }),
     ).toBeNull();
+  },
+};
+
+export const EveryPressIsATransition: Story = {
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame();
+    const canvas = within(canvasElement);
+    const info = within(canvas.getByRole("region", { name: "Info" }));
+    const close = within(
+      info.getByRole("group", { name: "Info header" }),
+    ).getByRole("button", { name: "Close" });
+    const heard: WaypointsTransition[] = [];
+    const listen = (event: DocumentEventMap[typeof WAYPOINTS_TRANSITION]) =>
+      heard.push(event.detail);
+    document.addEventListener(WAYPOINTS_TRANSITION, listen);
+    const next = async () => {
+      await waitFor(() => expect(heard.length).toBeGreaterThan(0));
+      const transition = heard.shift();
+      if (!transition) throw new Error("No transition was heard");
+      return transition;
+    };
+
+    await step("Up from Rate crosses zones and names its rung", async () => {
+      info.getByRole("button", { name: "Rate" }).focus();
+      await userEvent.keyboard("{ArrowUp}");
+      const transition = await next();
+      await expect(transition.input).toEqual({
+        kind: "arrow",
+        direction: "up",
+      });
+      await expect(transition.from.path).toBe("info.content");
+      await expect(transition.to).toEqual({
+        path: "info.chrome",
+        element: close,
+      });
+      await expect(transition.rung).toBe("chrome");
+      await expect(waypointsIsWall(transition)).toBe(false);
+    });
+
+    await step("Up from Close ends where it started: a wall", async () => {
+      await userEvent.keyboard("{ArrowUp}");
+      const transition = await next();
+      await expect(transition.from.element).toBe(close);
+      await expect(waypointsIsWall(transition)).toBe(true);
+    });
+
+    await step("F6 is a step, landing on an area", async () => {
+      await userEvent.keyboard("{F6}");
+      const transition = await next();
+      await expect(transition.input).toEqual({ kind: "step", by: 1 });
+      await expect(transition.rung).toBe("area");
+    });
+
+    document.removeEventListener(WAYPOINTS_TRANSITION, listen);
   },
 };
 
