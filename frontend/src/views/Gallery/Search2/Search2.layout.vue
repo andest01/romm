@@ -1,21 +1,26 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { useBreakpoint } from "@/composables/useBreakpoint";
-import { useEscapable } from "@/composables/useEscapable";
+import { SPATIAL_NAV_MANUAL_ATTRIBUTE } from "@/composables/useSpatialNav";
 import { RButton } from "@/lib";
-import { focusFromInput } from "@/utils/autofocus";
+import { useSearch2Back } from "@/views/Gallery/Search2/Search2.back";
 import {
   SEARCH2_WAYPOINTS,
+  type Search2LayoutCover,
   type Search2LayoutEmits,
   type Search2LayoutProps,
+  type Search2LayoutStatus,
   type Search2Waypoint,
 } from "@/views/Gallery/Search2/Search2.layout";
+import { search2NavigationMatrixFor } from "@/views/Gallery/Search2/Search2.navigation";
+import { useSearch2Panels } from "@/views/Gallery/Search2/Search2.panels";
 import {
   SEARCH2_WAYPOINT_ATTRIBUTE,
   SEARCH2_WAYPOINT_KEYSHORTCUTS,
   useSearch2Waypoints,
 } from "@/views/Gallery/Search2/Search2.waypoints";
+import { SEARCH2_DETAILS_VIEWS } from "@/views/Gallery/Search2/details/details";
 
 defineOptions({ inheritAttrs: false });
 
@@ -24,28 +29,69 @@ const props = defineProps<Search2LayoutProps>();
 const emit = defineEmits<Search2LayoutEmits>();
 
 const { t } = useI18n();
-const { xs } = useBreakpoint();
+const { xs, smAndDown } = useBreakpoint();
 
 const root = useTemplateRef<HTMLElement>("root");
 
+const detailsRevealed = computed(() => props.detailsStatus === "revealed");
+const detailsCoversGames = computed(
+  () => smAndDown.value && detailsRevealed.value,
+);
 const advancedSearchRevealed = computed(
   () => props.advancedSearchStatus === "revealed",
 );
+const advancedSearchShown = computed(
+  () => advancedSearchRevealed.value && !detailsCoversGames.value,
+);
 const advancedSearchCoversGames = computed(
-  () => xs.value && advancedSearchRevealed.value,
+  () => xs.value && advancedSearchShown.value,
 );
 
-const reachable = computed<readonly Search2Waypoint[]>(() =>
-  SEARCH2_WAYPOINTS.filter(
-    (waypoint) =>
-      (waypoint !== "advancedSearch" || advancedSearchRevealed.value) &&
-      (waypoint !== "games" || !advancedSearchCoversGames.value),
-  ),
+const cover = computed<Search2LayoutCover>(() => {
+  if (detailsCoversGames.value) return "details";
+  if (advancedSearchCoversGames.value) return "advancedSearch";
+  return "none";
+});
+
+const shownStatus = (shown: boolean): Search2LayoutStatus =>
+  shown ? "revealed" : "hidden";
+
+const matrix = computed(() =>
+  search2NavigationMatrixFor({
+    cover: cover.value,
+    advancedSearchShown: advancedSearchShown.value,
+    detailsRevealed: detailsRevealed.value,
+  }),
 );
 
-const waypoints = useSearch2Waypoints(root, reachable, (waypoint) =>
-  emit("waypoint", waypoint),
-);
+const closeAdvancedSearch = () => emit("closeAdvancedSearch");
+const closeDetails = () => emit("closeDetails");
+
+const waypoints = useSearch2Waypoints(root, matrix, {
+  order: SEARCH2_WAYPOINTS,
+  arrive: (waypoint) => emit("waypoint", waypoint),
+  panels: { advancedSearch: advancedSearchRevealed, details: detailsRevealed },
+  home: () => (cover.value === "none" ? "games" : cover.value),
+});
+
+useSearch2Back(root, waypoints, {
+  queryText: () => props.queryText,
+  closeAdvancedSearch,
+  closeDetails,
+  clearQuery: () => emit("clearQuery"),
+});
+
+useSearch2Panels(root, waypoints, {
+  covers: {
+    advancedSearch: advancedSearchCoversGames,
+    details: detailsCoversGames,
+  },
+  toggle: {
+    advancedSearch: () => emit("toggleAdvancedSearch"),
+    details: () => emit("toggleDetails"),
+  },
+  close: { advancedSearch: closeAdvancedSearch, details: closeDetails },
+});
 
 function waypointAttrs(waypoint: Search2Waypoint) {
   return {
@@ -54,39 +100,18 @@ function waypointAttrs(waypoint: Search2Waypoint) {
     "aria-keyshortcuts": SEARCH2_WAYPOINT_KEYSHORTCUTS,
   };
 }
-
-function closeAdvancedSearch(): void {
-  emit("closeAdvancedSearch");
-}
-
-useEscapable(advancedSearchCoversGames, closeAdvancedSearch, () =>
-  waypoints.elementOf("advancedSearch"),
-);
-
-let focusBeforeAdvancedSearch: HTMLElement | null = null;
-
-watch(advancedSearchCoversGames, async (covers) => {
-  if (covers) {
-    const active = document.activeElement;
-    focusBeforeAdvancedSearch = active instanceof HTMLElement ? active : null;
-    await nextTick();
-    waypoints.goTo("advancedSearch");
-    return;
-  }
-  await nextTick();
-  if (document.activeElement === document.body) {
-    focusFromInput(focusBeforeAdvancedSearch);
-  }
-  focusBeforeAdvancedSearch = null;
-});
 </script>
 
 <template>
   <div
     ref="root"
     v-bind="$attrs"
+    :[SPATIAL_NAV_MANUAL_ATTRIBUTE]="''"
     class="search2-layout"
-    :class="`search2-layout--advanced-search-${advancedSearchStatus}`"
+    :class="[
+      `search2-layout--advanced-search-${shownStatus(advancedSearchShown)}`,
+      `search2-layout--details-${detailsStatus}`,
+    ]"
   >
     <div
       v-bind="waypointAttrs('query')"
@@ -102,27 +127,24 @@ watch(advancedSearchCoversGames, async (covers) => {
     <aside
       v-if="advancedSearchRevealed"
       v-bind="waypointAttrs('advancedSearch')"
+      :hidden="!advancedSearchShown"
       class="search2-layout__waypoint search2-layout__advanced-search"
-      :class="{
-        'search2-layout__advanced-search--closable': advancedSearchCoversGames,
-      }"
       :aria-label="t('gallery.advanced-search')"
     >
-      <div
-        v-if="advancedSearchCoversGames"
-        class="search2-layout__advanced-search-bar"
-      >
+      <header class="search2-layout__panel-header" data-search2-zone="chrome">
         <RButton
           icon="mdi-close"
           variant="text"
           :aria-label="t('common.close')"
           @click="closeAdvancedSearch"
         />
+      </header>
+      <div class="search2-layout__panel-body">
+        <component :is="advancedSearch" />
       </div>
-      <component :is="advancedSearch" />
     </aside>
     <span
-      v-if="advancedSearchRevealed"
+      v-if="advancedSearchShown"
       class="search2-layout__frame search2-layout__frame--advanced-search"
       aria-hidden="true"
     />
@@ -137,26 +159,64 @@ watch(advancedSearchCoversGames, async (covers) => {
       class="search2-layout__frame search2-layout__frame--games"
       aria-hidden="true"
     />
+    <aside
+      v-if="detailsRevealed"
+      v-bind="waypointAttrs('details')"
+      class="search2-layout__waypoint search2-layout__details"
+      :aria-label="t('common.details')"
+    >
+      <header class="search2-layout__panel-header" data-search2-zone="chrome">
+        <RButton
+          icon="mdi-close"
+          variant="text"
+          :aria-label="t('common.close')"
+          @click="closeDetails"
+        />
+      </header>
+      <div class="search2-layout__panel-body">
+        <div
+          v-for="view in SEARCH2_DETAILS_VIEWS"
+          :key="view"
+          :hidden="view !== selectedDetail"
+          class="search2-layout__details-view"
+          :data-search2-details-view="view"
+        >
+          <component :is="details[view]" />
+        </div>
+      </div>
+    </aside>
+    <span
+      v-if="detailsRevealed"
+      class="search2-layout__frame search2-layout__frame--details"
+      aria-hidden="true"
+    />
   </div>
 </template>
 
 <style scoped>
 .search2-layout {
   --search2-layout-advanced-search-w: 300px;
+  --search2-layout-details-w: 360px;
+  --search2-layout-advanced-search-col: 0px;
+  --search2-layout-details-col: 0px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns:
+    var(--search2-layout-advanced-search-col)
+    minmax(0, 1fr)
+    var(--search2-layout-details-col);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
-    "query"
-    "games";
+    "advanced-search query details"
+    "advanced-search games details";
   height: 100%;
   min-height: 0;
+  overflow-x: clip;
 }
 .search2-layout--advanced-search-revealed {
-  grid-template-columns: var(--search2-layout-advanced-search-w) minmax(0, 1fr);
-  grid-template-areas:
-    "query query"
-    "advanced-search games";
+  --search2-layout-advanced-search-col: var(--search2-layout-advanced-search-w);
+}
+.search2-layout--details-revealed {
+  --search2-layout-details-col: var(--search2-layout-details-w);
 }
 
 .search2-layout__waypoint {
@@ -164,8 +224,28 @@ watch(advancedSearchCoversGames, async (covers) => {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
-.search2-layout__advanced-search--closable {
-  grid-template-rows: auto minmax(0, 1fr);
+.search2-layout__waypoint[hidden] {
+  display: none;
+}
+.search2-layout__advanced-search,
+.search2-layout__details {
+  grid-template-rows: subgrid;
+}
+.search2-layout__panel-header {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: var(--r-space-2);
+  border-block-end: 1px solid var(--r-color-border);
+}
+.search2-layout__panel-body {
+  grid-row: 2;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .search2-layout__waypoint:focus-visible {
   outline-offset: calc(-1 * var(--r-focus-ring-width));
@@ -252,6 +332,9 @@ html[data-input="pad"]
 .search2-layout__frame--games {
   grid-area: games;
 }
+.search2-layout__frame--details {
+  grid-area: details;
+}
 html[data-input="key"]
   .search2-layout__waypoint:focus-within
   + .search2-layout__frame,
@@ -266,52 +349,69 @@ html[data-input="pad"]
   grid-area: query;
 }
 .search2-layout__advanced-search {
-  --search2-layout-advanced-search-from: -12px;
+  --search2-layout-advanced-search-from: -100%;
   grid-area: advanced-search;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   border-inline-end: 1px solid var(--r-color-border);
-  animation: search2-layout-advanced-search-in var(--r-motion-fast)
+  animation: search2-layout-advanced-search-in var(--r-motion-med)
     var(--r-motion-ease-out);
 }
 .search2-layout__advanced-search:dir(rtl) {
-  --search2-layout-advanced-search-from: 12px;
-}
-.search2-layout__advanced-search-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--r-space-2);
-  background: var(--r-color-bg);
+  --search2-layout-advanced-search-from: 100%;
 }
 .search2-layout__games {
   grid-area: games;
   min-width: 0;
   min-height: 0;
 }
+.search2-layout__details {
+  --search2-layout-details-from: 100%;
+  grid-area: details;
+  min-height: 0;
+  border-inline-start: 1px solid var(--r-color-border);
+  animation: search2-layout-details-in var(--r-motion-med)
+    var(--r-motion-ease-out);
+}
+.search2-layout__details:dir(rtl) {
+  --search2-layout-details-from: -100%;
+}
+.search2-layout__details-view {
+  min-width: 0;
+  min-height: 0;
+}
+
+html[data-bp~="sm-and-down"] .search2-layout--details-revealed {
+  --search2-layout-details-col: 0px;
+}
+html[data-bp~="sm-and-down"] .search2-layout__details {
+  grid-area: games;
+  grid-template-rows: auto minmax(0, 1fr);
+  z-index: 1;
+  background: var(--r-color-bg);
+  border-inline-start: none;
+}
+html[data-bp~="sm-and-down"] .search2-layout__frame--details {
+  grid-area: games;
+}
+html[data-bp~="sm-and-down"]
+  .search2-layout--details-revealed
+  .search2-layout__games {
+  visibility: hidden;
+  transition: visibility 0s linear var(--r-motion-med);
+}
 
 html[data-bp~="xs"] .search2-layout--advanced-search-revealed {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "query"
-    "games";
+  --search2-layout-advanced-search-col: 0px;
 }
 html[data-bp~="xs"] .search2-layout__advanced-search {
-  --search2-layout-advanced-search-from: -100%;
   grid-area: games;
+  grid-template-rows: auto minmax(0, 1fr);
   z-index: 1;
   background: var(--r-color-bg);
   border-inline-end: none;
-  animation-duration: var(--r-motion-med);
 }
 html[data-bp~="xs"] .search2-layout__frame--advanced-search {
   grid-area: games;
-}
-html[data-bp~="xs"] .search2-layout__advanced-search:dir(rtl) {
-  --search2-layout-advanced-search-from: 100%;
 }
 html[data-bp~="xs"]
   .search2-layout--advanced-search-revealed
@@ -324,6 +424,13 @@ html[data-bp~="xs"]
   from {
     opacity: 0;
     translate: var(--search2-layout-advanced-search-from) 0;
+  }
+}
+
+@keyframes search2-layout-details-in {
+  from {
+    opacity: 0;
+    translate: var(--search2-layout-details-from) 0;
   }
 }
 
@@ -340,7 +447,8 @@ html[data-bp~="xs"]
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .search2-layout__advanced-search {
+  .search2-layout__advanced-search,
+  .search2-layout__details {
     animation-name: search2-layout-advanced-search-fade;
   }
   .search2-layout__waypoint:focus-visible::after {

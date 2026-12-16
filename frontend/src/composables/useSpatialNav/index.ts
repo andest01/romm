@@ -13,6 +13,7 @@ import { focusFromInput } from "@/utils/autofocus";
 import {
   ARROW_DIRECTIONS,
   FOCUSABLE_SELECTOR,
+  isDiagonal,
   pickSpatialTarget,
   type SpatialDirection,
 } from "@/utils/spatialNav";
@@ -56,7 +57,9 @@ function hasOpenPopup(el: HTMLElement): boolean {
   );
 }
 
-function ownsArrowKeys(el: HTMLElement): boolean {
+export const SPATIAL_NAV_MANUAL_ATTRIBUTE = "data-spatial-nav-manual";
+
+export function ownsArrowKeys(el: HTMLElement): boolean {
   if (el.isContentEditable || hasOpenPopup(el)) return true;
   // A button-based combobox (RSelect) only owns arrows while its list is open.
   if (
@@ -72,7 +75,7 @@ function ownsArrowKeys(el: HTMLElement): boolean {
   return ARROW_OWNING_ROLES.has(el.getAttribute("role") ?? "");
 }
 
-function isTextField(
+export function isTextField(
   el: HTMLElement,
 ): el is HTMLInputElement | HTMLTextAreaElement {
   if (hasOpenPopup(el)) return false;
@@ -157,17 +160,16 @@ export function moveFocus(
   from: HTMLElement,
   dir: SpatialDirection,
   scope: ParentNode = document,
+  { diagonals = true }: { diagonals?: boolean } = {},
 ): boolean {
+  const fromBox = from.getBoundingClientRect();
   const candidates = Array.from(
     scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
   )
     .filter((el) => el !== from && !el.contains(from) && isNavigable(el))
-    .map((el) => ({ item: el, box: el.getBoundingClientRect() }));
-  const target = pickSpatialTarget(
-    from.getBoundingClientRect(),
-    candidates,
-    dir,
-  );
+    .map((el) => ({ item: el, box: el.getBoundingClientRect() }))
+    .filter(({ box }) => diagonals || !isDiagonal(fromBox, box, dir));
+  const target = pickSpatialTarget(fromBox, candidates, dir);
   if (!target) return false;
   focusFromInput(target, { preventScroll: true });
   if (!isFixed(target) && !isInView(target)) {
@@ -208,6 +210,7 @@ export function useSpatialNav() {
       } else if (ownsArrowKeys(active)) {
         return;
       }
+      if (active.closest(`[${SPATIAL_NAV_MANUAL_ATTRIBUTE}]`)) return;
       // An open overlay, a dialog over a game included, keeps focus inside
       // its own panel; otherwise a running game reads the arrows itself.
       let scope: ParentNode = document;

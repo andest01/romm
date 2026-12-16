@@ -7,7 +7,7 @@ import Search2Games from "./games.vue";
 const label = (text: string) => markRaw(() => h("p", text));
 
 const meta: Meta<typeof Search2Games> = {
-  title: "Search2/games",
+  title: "Search2/games/test/games",
   component: Search2Games,
   args: {
     display: "grid",

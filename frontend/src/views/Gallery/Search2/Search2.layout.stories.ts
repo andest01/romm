@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { useArgs } from "storybook/preview-api";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { h, markRaw } from "vue";
+import { h, markRaw, reactive, watch } from "vue";
+import type { Search2LayoutStatus } from "./Search2.layout";
 import Search2Layout from "./Search2.layout.vue";
+import { SEARCH2_DETAILS_VIEWS } from "./details/details";
 
 const section = (label: string, token: string) =>
   markRaw(() =>
@@ -63,25 +65,52 @@ const pad = (name: "lt" | "rt") =>
     new CustomEvent("gamepad:buttondown", { detail: { index: 0, name } }),
   );
 
+const flick = (direction: "up" | "down" | "left" | "right") =>
+  window.dispatchEvent(
+    new CustomEvent("gamepad:rightstick", { detail: { index: 0, direction } }),
+  );
+
 const meta: Meta<typeof Search2Layout> = {
-  title: "Search2/Search2.layout/Layout",
+  title: "Search2/Search2.layout/test/Layout",
   component: Search2Layout,
   args: {
     query: section("query", "--r-color-brand-primary"),
     advancedSearch: section("advanced search", "--r-color-brand-secondary"),
     games: section("games", "--r-color-brand-accent"),
+    details: {
+      gameDetails: section("game details", "--r-color-brand-primary"),
+      collectionDetails: section(
+        "collection details",
+        "--r-color-brand-secondary",
+      ),
+    },
+    selectedDetail: "gameDetails",
     advancedSearchStatus: "revealed",
+    detailsStatus: "hidden",
+    queryText: "",
     onWaypoint: fn(),
+    onClearQuery: fn(),
     onCloseAdvancedSearch: fn(),
+    onCloseDetails: fn(),
   },
   argTypes: {
     advancedSearchStatus: {
       control: "inline-radio",
       options: ["revealed", "hidden"],
     },
+    detailsStatus: {
+      control: "inline-radio",
+      options: ["revealed", "hidden"],
+    },
+    selectedDetail: {
+      control: "inline-radio",
+      options: SEARCH2_DETAILS_VIEWS,
+    },
     query: { control: false },
     advancedSearch: { control: false },
     games: { control: false },
+    details: { control: false },
+    queryText: { control: false },
   },
   parameters: { layout: "fullscreen" },
   globals: { input: "live" },
@@ -90,13 +119,42 @@ const meta: Meta<typeof Search2Layout> = {
     return {
       components: { Search2Layout },
       setup: () => {
-        const closeAdvancedSearch = () =>
-          updateArgs({ advancedSearchStatus: "hidden" });
-        return { args, closeAdvancedSearch };
+        const statuses = reactive({
+          advancedSearchStatus: args.advancedSearchStatus,
+          detailsStatus: args.detailsStatus,
+        });
+        watch(
+          () => [args.advancedSearchStatus, args.detailsStatus] as const,
+          ([advancedSearchStatus, detailsStatus]) =>
+            Object.assign(statuses, { advancedSearchStatus, detailsStatus }),
+        );
+        const set = (
+          status: keyof typeof statuses,
+          to: Search2LayoutStatus,
+        ) => {
+          statuses[status] = to;
+          updateArgs({ [status]: to });
+        };
+        const flip = (status: keyof typeof statuses) =>
+          set(status, statuses[status] === "revealed" ? "hidden" : "revealed");
+        return {
+          args,
+          statuses,
+          closeAdvancedSearch: () => set("advancedSearchStatus", "hidden"),
+          closeDetails: () => set("detailsStatus", "hidden"),
+          toggleAdvancedSearch: () => flip("advancedSearchStatus"),
+          toggleDetails: () => flip("detailsStatus"),
+        };
       },
       template: `
         <div style="height:100vh">
-          <Search2Layout v-bind="args" @close-advanced-search="closeAdvancedSearch" />
+          <Search2Layout
+            v-bind="{ ...args, ...statuses }"
+            @close-advanced-search="closeAdvancedSearch"
+            @close-details="closeDetails"
+            @toggle-advanced-search="toggleAdvancedSearch"
+            @toggle-details="toggleDetails"
+          />
         </div>`,
     };
   },
@@ -105,8 +163,34 @@ const meta: Meta<typeof Search2Layout> = {
 export default meta;
 type Story = StoryObj<typeof Search2Layout>;
 
+const onTier = (tier: "xs" | "sm-and-down") =>
+  document.documentElement.dataset.bp?.split(" ").includes(tier) ?? false;
+
+const sizeTestFrame = async (width: number, height: number) => {
+  const resized = await import("vitest/browser")
+    .then(({ page }) => page.viewport(width, height).then(() => true))
+    .catch(() => false);
+  if (resized) await new Promise((done) => setTimeout(done, 50));
+};
+
+const panels = (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const games = canvasElement.querySelector<HTMLElement>(
+    '[data-search2-waypoint="games"]',
+  );
+  if (!games) throw new Error("the games area did not render");
+  return {
+    games,
+    details: () => canvas.queryByRole("complementary", { name: "Details" }),
+    advancedSearch: () =>
+      canvas.queryByRole("complementary", { name: "Advanced search" }),
+    close: () => canvas.queryByRole("button", { name: "Close" }),
+  };
+};
+
 export const Default: Story = {
   play: async ({ canvasElement, args, step }) => {
+    await sizeTestFrame(1280, 800);
     const canvas = within(canvasElement);
 
     await step("Each area is a landmark", async () => {
@@ -167,14 +251,159 @@ export const Default: Story = {
       },
     );
 
-    await step("Pad triggers move the frame and thicken it", async () => {
+    await step("The right stick moves the frame and thickens it", async () => {
       await withInput("pad", async () => {
         const query = canvas.getByRole("search");
-        pad("rt");
+        flick("up");
         await expect(args.onWaypoint).toHaveBeenLastCalledWith("query");
         await waitFor(() => expect(frame(query).opacity).toBe("1"));
         await expect(corners(query).borderTopWidth).toBe("4px");
       });
     });
   },
+};
+
+export const DesktopBothOpen: Story = {
+  args: { advancedSearchStatus: "revealed", detailsStatus: "revealed" },
+  globals: { viewport: { value: "rommDesktopMd" } },
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame(1024, 768);
+    if (onTier("sm-and-down")) return;
+    const { games, details, advancedSearch } = panels(canvasElement);
+
+    await step("Both panels dock beside the games", async () => {
+      await waitFor(() => expect(details()).toBeVisible());
+      await expect(advancedSearch()).toBeVisible();
+      await expect(games).toBeVisible();
+      await expect(games.getBoundingClientRect().width).toBeGreaterThan(0);
+    });
+
+    await step(
+      "Each panel has a header as tall as the query, with its own close",
+      async () => {
+        const query = within(canvasElement).getByRole("search");
+        const queryHeight = query.getBoundingClientRect().height;
+        for (const panel of [advancedSearch(), details()]) {
+          if (!panel) throw new Error("a docked panel did not render");
+          const header = panel.querySelector("header");
+          if (!header) throw new Error("a docked panel has no header");
+          await expect(header.getBoundingClientRect().height).toBeCloseTo(
+            queryHeight,
+            0,
+          );
+          await expect(
+            within(header).getByRole("button", { name: "Close" }),
+          ).toBeVisible();
+        }
+      },
+    );
+  },
+};
+
+export const TabletOneAtATime: Story = {
+  args: { advancedSearchStatus: "revealed", detailsStatus: "revealed" },
+  globals: { viewport: { value: "rommTabletSm" } },
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame(768, 1024);
+    if (!onTier("sm-and-down") || onTier("xs")) return;
+    const { games, details, advancedSearch, close } = panels(canvasElement);
+
+    await step("Details covers the games and hides the filters", async () => {
+      await waitFor(() => expect(details()).toBeVisible());
+      await expect(advancedSearch()).toBeNull();
+      await waitFor(() => expect(games).not.toBeVisible());
+    });
+
+    await step("Closing details brings the docked filters back", async () => {
+      const button = close();
+      if (!button) throw new Error("details has no close button");
+      await userEvent.click(button);
+      await waitFor(() => expect(details()).toBeNull());
+      await waitFor(() => expect(advancedSearch()).toBeVisible());
+      await waitFor(() => expect(games).toBeVisible());
+    });
+  },
+};
+
+export const PhoneOneAtATime: Story = {
+  args: { advancedSearchStatus: "revealed", detailsStatus: "revealed" },
+  globals: { viewport: { value: "rommPhoneXs" } },
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame(390, 844);
+    if (!onTier("xs")) return;
+    const { games, details, advancedSearch, close } = panels(canvasElement);
+    const closeTop = async () => {
+      const button = close();
+      if (!button) throw new Error("the cover has no close button");
+      await userEvent.click(button);
+    };
+
+    await step("Details is on top", async () => {
+      await waitFor(() => expect(details()).toBeVisible());
+      await expect(advancedSearch()).toBeNull();
+    });
+
+    await step("Close peels details, then the filters", async () => {
+      await closeTop();
+      await waitFor(() => expect(advancedSearch()).toBeVisible());
+      await waitFor(() => expect(games).not.toBeVisible());
+      await closeTop();
+      await waitFor(() => expect(games).toBeVisible());
+    });
+  },
+};
+
+const triggersPlay =
+  (left: "Advanced search" | "Details", right: "Advanced search" | "Details") =>
+  async ({
+    canvasElement,
+    step,
+  }: {
+    canvasElement: HTMLElement;
+    step: (label: string, run: () => Promise<void>) => Promise<void> | void;
+  }) => {
+    await sizeTestFrame(1280, 800);
+    if (onTier("sm-and-down")) return;
+    const canvas = within(canvasElement);
+    const panel = (name: string) => canvas.getByRole("complementary", { name });
+    const tile = canvas.getByRole("button", { name: "games 2" });
+
+    await withInput("pad", async () => {
+      tile.focus();
+
+      await step(`LT opens ${left} and focus goes in`, async () => {
+        pad("lt");
+        await waitFor(() => expect(panel(left)).toHaveFocus());
+      });
+
+      await step(`RT opens ${right} on top of that`, async () => {
+        pad("rt");
+        await waitFor(() => expect(panel(right)).toHaveFocus());
+      });
+
+      await step(
+        "Each trigger closes its panel and hands focus back",
+        async () => {
+          pad("rt");
+          await waitFor(() => expect(panel(left)).toHaveFocus());
+          pad("lt");
+          await waitFor(() => expect(tile).toHaveFocus());
+        },
+      );
+    });
+  };
+
+export const TriggersToggleSidePanels: Story = {
+  args: { advancedSearchStatus: "hidden", detailsStatus: "hidden" },
+  globals: { viewport: { value: "steamDeck" } },
+  play: triggersPlay("Advanced search", "Details"),
+};
+
+export const TriggersFollowReadingDirection: Story = {
+  args: { advancedSearchStatus: "hidden", detailsStatus: "hidden" },
+  globals: { viewport: { value: "steamDeck" } },
+  decorators: [
+    () => ({ template: `<div dir="rtl" style="height:100vh"><story /></div>` }),
+  ],
+  play: triggersPlay("Details", "Advanced search"),
 };

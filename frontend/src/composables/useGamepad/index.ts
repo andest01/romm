@@ -47,6 +47,7 @@ import {
   isUsablePad,
   padActivationTarget,
 } from "@/utils/gamepad";
+import type { SpatialDirection } from "@/utils/spatialNav";
 
 // Routes where useGamepad's built-in actions (back, activate, section
 // nav, user menu) must NOT fire, so every button stays inspectable in
@@ -57,6 +58,7 @@ const ACTIONS_DISABLED_PATHS = new Set<string>(["/controller-debug"]);
 const INITIAL_DELAY_MS = 350;
 const REPEAT_MS = 120;
 export const AXIS_THRESHOLD = 0.5;
+export const RIGHT_STICK_REARM = 0.3;
 // Outlasts anything a game itself binds to Select+Start.
 export const EXIT_CHORD_HOLD_MS = 1500;
 
@@ -97,9 +99,15 @@ export interface GamepadButtonEventDetail {
 
 // Augment the global event map so listeners get typed `detail`s
 // without per-call-site casts.
+export interface GamepadRightStickEventDetail {
+  index: number;
+  direction: SpatialDirection;
+}
+
 declare global {
   interface WindowEventMap {
     "gamepad:buttondown": CustomEvent<GamepadButtonEventDetail>;
+    "gamepad:rightstick": CustomEvent<GamepadRightStickEventDetail>;
     "gamepad:exitchord": Event;
   }
 }
@@ -166,6 +174,7 @@ type ButtonState = { pressed: boolean; nextRepeatAt: number };
 type PadState = {
   buttons: Record<number, ButtonState>;
   axisNextAt: { x: number; y: number };
+  rightStickFlicked: boolean;
 };
 
 let installed = false;
@@ -286,6 +295,7 @@ export function useGamepad() {
         const st = (states[key] ||= {
           buttons: {},
           axisNextAt: { x: 0, y: 0 },
+          rightStickFlicked: false,
         });
 
         // Left stick → ArrowKey equivalents.
@@ -298,6 +308,16 @@ export function useGamepad() {
         tickAxis(st, "y", y, t, (dir) => {
           onAnyInput();
           if (!gameOwnsInput) dispatchKey(dir < 0 ? ARROWS.up : ARROWS.down);
+        });
+
+        tickRightStick(st, pad.axes[2] ?? 0, pad.axes[3] ?? 0, (direction) => {
+          onAnyInput();
+          if (gameOwnsInput || overlayOverGame) return;
+          window.dispatchEvent(
+            new CustomEvent("gamepad:rightstick", {
+              detail: { index: pad.index, direction },
+            }),
+          );
         });
 
         // Buttons. Three tracks, evaluated in order:
@@ -370,6 +390,28 @@ export function useGamepad() {
   }
 
   return { install };
+}
+
+export function rightStickFlick(x: number, y: number): SpatialDirection | null {
+  if (Math.max(Math.abs(x), Math.abs(y)) < AXIS_THRESHOLD) return null;
+  if (Math.abs(x) >= Math.abs(y)) return x < 0 ? "left" : "right";
+  return y < 0 ? "up" : "down";
+}
+
+function tickRightStick(
+  st: PadState,
+  x: number,
+  y: number,
+  fire: (direction: SpatialDirection) => void,
+) {
+  if (Math.max(Math.abs(x), Math.abs(y)) < RIGHT_STICK_REARM) {
+    st.rightStickFlicked = false;
+    return;
+  }
+  const direction = rightStickFlick(x, y);
+  if (!direction || st.rightStickFlicked) return;
+  st.rightStickFlicked = true;
+  fire(direction);
 }
 
 function tickAxis(

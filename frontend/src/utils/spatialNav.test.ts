@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickSpatialTarget, spatialScore } from "./spatialNav";
+import { isDiagonal, pickSpatialTarget, spatialScore } from "./spatialNav";
 
 function box(left: number, top: number, width = 40, height = 40) {
   return { left, top, right: left + width, bottom: top + height };
@@ -26,6 +26,16 @@ describe("spatialScore", () => {
     expect(spatialScore(from, box(100, 20), "up")).not.toBeNull();
     expect(spatialScore(from, box(200, 100), "right")).not.toBeNull();
     expect(spatialScore(from, box(20, 100), "left")).not.toBeNull();
+  });
+});
+
+describe("isDiagonal", () => {
+  const from = box(100, 100);
+
+  it("tells a stacked neighbor from one straight ahead", () => {
+    expect(isDiagonal(from, box(160, 300), "right")).toBe(true);
+    expect(isDiagonal(from, box(200, 100), "right")).toBe(false);
+    expect(isDiagonal(from, box(100, 20), "right")).toBe(false);
   });
 });
 

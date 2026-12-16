@@ -1,0 +1,54 @@
+import type { StoryObj } from "@storybook/vue3-vite";
+import { onMounted, shallowRef, useTemplateRef } from "vue";
+import * as Playground from "@/views/Gallery/Search2/Search2.layout.playground.stories";
+import {
+  search2WaypointsIn,
+  type Search2Waypoints,
+} from "@/views/Gallery/Search2/Search2.waypoints";
+import { Search2TutorialHud } from "./tutorial.hud";
+import { SEARCH2_TUTORIAL_STYLES } from "./tutorial.stage";
+
+const meta: typeof Playground.default = {
+  ...Playground.default,
+  title: "Search2/Search2.navigation/Real layout",
+  parameters: {
+    ...Playground.default.parameters,
+    docs: {
+      description: {
+        component:
+          "The Search2.layout Playground, unchanged, with the tutorial's HUD beside it. The HUD finds the layout's engine from the page and reads only what the engine reports, so the same debugger works on any layout built on useSearch2Waypoints.",
+      },
+    },
+  },
+  render: (args, context) => {
+    const render = Playground.default.render;
+    if (!render) throw new Error("The Playground story has no render");
+    const playground = render(args, context);
+    return {
+      components: { Playground: playground, Search2TutorialHud },
+      setup() {
+        const host = useTemplateRef<HTMLElement>("host");
+        const waypoints = shallowRef<Search2Waypoints<string> | null>(null);
+        onMounted(() => {
+          waypoints.value = search2WaypointsIn(host.value);
+        });
+        return { waypoints, styles: SEARCH2_TUTORIAL_STYLES };
+      },
+      template: `
+        <div class="tutorial-room">
+          <component is="style">{{ styles }}</component>
+          <div ref="host" class="tutorial-real"><Playground /></div>
+          <Search2TutorialHud :waypoints="waypoints" />
+        </div>`,
+    };
+  },
+};
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const RealLayout: Story = { name: "Real layout" };
+
+export const BothPanelsOpen: Story = {
+  args: { advancedSearchStatus: "revealed", detailsStatus: "revealed" },
+};

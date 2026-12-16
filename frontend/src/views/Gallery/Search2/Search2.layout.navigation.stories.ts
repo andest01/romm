@@ -9,6 +9,7 @@ import {
   nextTick,
   ref,
   useTemplateRef,
+  watchPostEffect,
   type CSSProperties,
   type PropType,
 } from "vue";
@@ -23,7 +24,8 @@ import {
 } from "@/utils/spatialNav";
 import {
   SEARCH2_WAYPOINTS,
-  type Search2AdvancedSearchStatus,
+  type Search2LayoutProps,
+  type Search2LayoutStatus,
   type Search2Waypoint,
 } from "./Search2.layout";
 import Search2Layout from "./Search2.layout.vue";
@@ -33,6 +35,7 @@ import {
   search2NavigationGridAreas,
   search2NavigationMatrixFor,
   search2NavigationNeighbor,
+  search2NavigationNeighbors,
   search2NavigationOrder,
   type Search2NavigationBackStep,
   type Search2NavigationLastRung,
@@ -52,22 +55,30 @@ const GAME_COUNT = 12;
 
 const BACK_LABELS = {
   closeAdvancedSearch: "Close filters",
+  closeDetails: "Close details",
   toQuery: "To search",
   clearQuery: "Clear search",
   leave: "Leave page",
   stay: "Nothing further",
 } as const satisfies Record<Search2NavigationBackStep, string>;
 
+const LAB_DETAILS = {
+  gameDetails: markRaw(() => h("p", "game details")),
+  collectionDetails: markRaw(() => h("p", "collection details")),
+} as const satisfies Search2LayoutProps["details"];
+
 const A_LABELS = {
   query: "Type",
   advancedSearch: "Toggle",
   games: "Open",
+  details: "Play",
 } as const satisfies Record<Search2Waypoint, string>;
 
 const X_LABELS = {
   query: "Clear",
   advancedSearch: "Reset",
   games: "Shuffle",
+  details: "Favorite",
 } as const satisfies Record<Search2Waypoint, string>;
 
 const WALL_NUDGE = {
@@ -76,6 +87,22 @@ const WALL_NUDGE = {
   left: [-4, 0],
   right: [4, 0],
 } as const satisfies Record<SpatialDirection, readonly [number, number]>;
+
+type Search2NavigationLabEngine = "script" | "focusgroup";
+
+const NAV_AREA_ATTRIBUTE = "data-nav-area";
+
+const NAV_DIRECTION_ATTRIBUTES = {
+  up: "data-nav-up",
+  down: "data-nav-down",
+  left: "data-nav-left",
+  right: "data-nav-right",
+} as const satisfies Record<SpatialDirection, string>;
+
+const NAV_DIRECTIONS = Object.keys(NAV_DIRECTION_ATTRIBUTES).filter(
+  (direction): direction is SpatialDirection =>
+    direction in NAV_DIRECTION_ATTRIBUTES,
+);
 
 type VirtualControl = SpatialDirection | "a" | "b" | "x" | "y" | "lt" | "rt";
 
@@ -148,7 +175,7 @@ const Search2NavigationLab = defineComponent({
     testid: { type: String, default: "lab" },
     height: { type: String, default: "100vh" },
     initialStatus: {
-      type: String as PropType<Search2AdvancedSearchStatus>,
+      type: String as PropType<Search2LayoutStatus>,
       default: "revealed",
     },
     lastRung: {
@@ -156,6 +183,10 @@ const Search2NavigationLab = defineComponent({
       default: "stay",
     },
     declared: { type: Boolean, default: true },
+    engine: {
+      type: String as PropType<Search2NavigationLabEngine>,
+      default: "script",
+    },
     entry: { type: Boolean, default: false },
     emptyGames: { type: Boolean, default: false },
     pad: { type: Boolean, default: false },
@@ -164,8 +195,9 @@ const Search2NavigationLab = defineComponent({
   },
   setup(props) {
     const root = useTemplateRef<HTMLElement>("root");
-    const status = ref<Search2AdvancedSearchStatus>(props.initialStatus);
+    const status = ref<Search2LayoutStatus>(props.initialStatus);
     const queryText = ref("");
+    const inSearchField = ref(false);
     const order = ref(Array.from({ length: GAME_COUNT }, (_, i) => i + 1));
     const epoch = ref(0);
     const current = ref<Search2Waypoint | null>(null);
@@ -179,13 +211,17 @@ const Search2NavigationLab = defineComponent({
 
     const coversGames = computed(() => xs.value && status.value === "revealed");
     const matrix = computed(() =>
-      search2NavigationMatrixFor(status.value, coversGames.value),
+      search2NavigationMatrixFor({
+        cover: coversGames.value ? "advancedSearch" : "none",
+        advancedSearchShown: status.value === "revealed",
+        detailsRevealed: false,
+      }),
     );
     const matrixOrder = computed(() => search2NavigationOrder(matrix.value));
     const backStep = computed(() =>
       search2NavigationBackStep({
-        advancedSearchCoversGames: coversGames.value,
         waypoint: current.value,
+        inSearchField: inSearchField.value,
         queryText: queryText.value,
         lastRung: props.lastRung,
       }),
@@ -304,12 +340,89 @@ const Search2NavigationLab = defineComponent({
       if (!props.declared) return;
       const step = backStep.value;
       say(`B: ${BACK_LABELS[step]}`);
-      if (step === "closeAdvancedSearch") return;
+      if (step === "closeAdvancedSearch" || step === "closeDetails") return;
       event.preventDefault();
       if (step === "toQuery") enter("query", "back to the search box");
       else if (step === "clearQuery") queryText.value = "";
       else if (step === "leave") say("would leave the page: router.back()");
       else wall("query", "up");
+    }
+
+    watchPostEffect(() => {
+      if (props.engine !== "focusgroup") return;
+      const present = matrixOrder.value;
+      for (const waypoint of SEARCH2_WAYPOINTS) {
+        const el = areaEl(waypoint);
+        if (!el) continue;
+        el.setAttribute(NAV_AREA_ATTRIBUTE, waypoint);
+        for (const direction of NAV_DIRECTIONS) {
+          const names = present.includes(waypoint)
+            ? search2NavigationNeighbors(matrix.value, waypoint, direction)
+            : [];
+          if (names.length > 0) {
+            el.setAttribute(
+              NAV_DIRECTION_ATTRIBUTES[direction],
+              names.join(" "),
+            );
+          } else {
+            el.removeAttribute(NAV_DIRECTION_ATTRIBUTES[direction]);
+          }
+        }
+      }
+    });
+
+    let pendingCross: {
+      from: HTMLElement;
+      area: HTMLElement;
+      direction: SpatialDirection;
+    } | null = null;
+
+    function crossDeclared(area: HTMLElement, direction: SpatialDirection) {
+      const from = area.getAttribute(NAV_AREA_ATTRIBUTE);
+      if (!isSearch2Waypoint(from)) return;
+      const names = (
+        area.getAttribute(NAV_DIRECTION_ATTRIBUTES[direction]) ?? ""
+      )
+        .split(" ")
+        .filter(isSearch2Waypoint);
+      const next =
+        cameFrom.value && names.includes(cameFrom.value)
+          ? cameFrom.value
+          : names[0];
+      if (next) enter(next, `crossed ${from} → ${next}`);
+      else wall(from, direction);
+    }
+
+    function onArrowDeclared(
+      event: KeyboardEvent,
+      active: HTMLElement,
+      direction: SpatialDirection,
+    ) {
+      const area = active.closest<HTMLElement>(`[${NAV_AREA_ATTRIBUTE}]`);
+      const waypoint = area?.getAttribute(NAV_AREA_ATTRIBUTE);
+      if (!area || !isSearch2Waypoint(waypoint)) return;
+      if (active === area) {
+        event.preventDefault();
+        const target = entryTarget(waypoint);
+        if (target && target !== area) enter(waypoint, `into ${waypoint}`);
+        else crossDeclared(area, direction);
+        return;
+      }
+      if (event.isTrusted && active.closest("[focusgroup]")) {
+        pendingCross = { from: active, area, direction };
+        return;
+      }
+      event.preventDefault();
+      if (moveFocus(active, direction, area)) return;
+      crossDeclared(area, direction);
+    }
+
+    function onKeyup() {
+      const waiting = pendingCross;
+      pendingCross = null;
+      if (!waiting || document.activeElement !== waiting.from) return;
+      if (moveFocus(waiting.from, waiting.direction, waiting.area)) return;
+      crossDeclared(waiting.area, waiting.direction);
     }
 
     function onKeydown(event: KeyboardEvent) {
@@ -327,6 +440,10 @@ const Search2NavigationLab = defineComponent({
         active instanceof HTMLInputElement &&
         (direction === "left" || direction === "right")
       ) {
+        return;
+      }
+      if (props.engine === "focusgroup") {
+        onArrowDeclared(event, active, direction);
         return;
       }
       const area = areaOf(active);
@@ -356,6 +473,8 @@ const Search2NavigationLab = defineComponent({
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       focused.value = labelOf(target);
+      inSearchField.value =
+        target instanceof HTMLInputElement && target.type === "search";
       const area = areaOf(target);
       if (!area) return;
       if (area !== current.value) {
@@ -462,11 +581,26 @@ const Search2NavigationLab = defineComponent({
               },
             }),
             h(
-              "button",
-              { type: "button", onClick: () => void toggleAdvancedSearch() },
-              status.value === "revealed" ? "Hide filters" : "Filters",
+              "span",
+              {
+                focusgroup:
+                  props.engine === "focusgroup" ? "toolbar nowrap" : undefined,
+                "aria-label":
+                  props.engine === "focusgroup" ? "Search actions" : undefined,
+                style: { display: "flex", gap: "var(--r-space-2)" },
+              },
+              [
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => void toggleAdvancedSearch(),
+                  },
+                  status.value === "revealed" ? "Hide filters" : "Filters",
+                ),
+                h("button", { type: "button" }, "Help"),
+              ],
             ),
-            h("button", { type: "button" }, "Help"),
           ]),
       }),
     );
@@ -474,20 +608,32 @@ const Search2NavigationLab = defineComponent({
     const AdvancedSearchArea = markRaw(
       defineComponent({
         setup: () => () =>
-          h("div", { style: { ...areaStyle, flexDirection: "column" } }, [
-            ...FILTERS.map((filter) =>
-              h("button", { key: filter, type: "button" }, filter),
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                style: { marginTop: "auto" },
-                onClick: () => say("filters reset"),
-              },
-              "Reset",
-            ),
-          ]),
+          h(
+            "div",
+            {
+              focusgroup:
+                props.engine === "focusgroup"
+                  ? "toolbar block nowrap"
+                  : undefined,
+              "aria-label":
+                props.engine === "focusgroup" ? "Filters" : undefined,
+              style: { ...areaStyle, flexDirection: "column" },
+            },
+            [
+              ...FILTERS.map((filter) =>
+                h("button", { key: filter, type: "button" }, filter),
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  style: { marginTop: "auto" },
+                  onClick: () => say("filters reset"),
+                },
+                "Reset",
+              ),
+            ],
+          ),
       }),
     );
 
@@ -611,6 +757,7 @@ const Search2NavigationLab = defineComponent({
 
     return {
       status,
+      queryText,
       current,
       focused,
       log,
@@ -628,23 +775,32 @@ const Search2NavigationLab = defineComponent({
       promptStyle,
       VIRTUAL_PAD,
       BACK_LABELS,
+      LAB_DETAILS,
       press,
       onKeydown,
+      onKeyup,
       onFocusin,
       closeAdvancedSearch,
+      toggleAdvancedSearch,
       onWaypoint: (waypoint: Search2Waypoint) =>
         say(`F6 / LT / RT arrived at ${waypoint}`),
     };
   },
   template: `
-    <div ref="root" :data-testid="testid" :style="labStyle" @keydown="onKeydown" @focusin="onFocusin">
+    <div ref="root" :data-testid="testid" :style="labStyle" @keydown="onKeydown" @keyup="onKeyup" @focusin="onFocusin">
       <Search2Layout
         :query="QueryArea"
         :advanced-search="AdvancedSearchArea"
         :games="GamesArea"
         :advanced-search-status="status"
+        :details="LAB_DETAILS"
+        selected-detail="gameDetails"
+        details-status="hidden"
+        :query-text="queryText"
+        @clear-query="queryText = ''"
         @waypoint="onWaypoint"
         @close-advanced-search="closeAdvancedSearch"
+        @toggle-advanced-search="toggleAdvancedSearch"
       />
       <div :style="hudStyle" :aria-label="label + ' HUD'" role="group">
         <strong>{{ label }}</strong>
@@ -689,6 +845,20 @@ const withInput = async (
   }
 };
 
+interface LabKeyboard {
+  keyboard: (text: string) => Promise<unknown>;
+  type: (element: HTMLElement, text: string) => Promise<unknown>;
+}
+
+const labKeyboard: Promise<LabKeyboard> = import("vitest/browser")
+  .then(({ userEvent: trusted }): LabKeyboard => trusted)
+  .catch((): LabKeyboard => userEvent);
+
+const keyboard = async (text: string) => (await labKeyboard).keyboard(text);
+
+const typeInto = async (element: HTMLElement, text: string) =>
+  (await labKeyboard).type(element, text);
+
 const padButton = (name: "lt" | "rt" | "x" | "y") =>
   window.dispatchEvent(
     new CustomEvent("gamepad:buttondown", { detail: { index: 0, name } }),
@@ -696,15 +866,13 @@ const padButton = (name: "lt" | "rt" | "x" | "y") =>
 
 const focusOn = (el: HTMLElement) => focusFromInput(el);
 
-const focusedLabel = () => labelOf(document.activeElement);
-
 const hud = (canvas: ReturnType<typeof within>, testid: string, text: string) =>
   waitFor(() => expect(canvas.getByTestId(testid)).toHaveTextContent(text));
 
 const describe = (story: string) => ({ docs: { description: { story } } });
 
 const meta: Meta<typeof Search2NavigationLab> = {
-  title: "Search2/Search2.layout/Navigation",
+  title: "Search2/Search2.layout/test/Navigation",
   component: Search2NavigationLab,
   globals: { input: "live", viewport: { value: "rommDesktopMd" } },
   parameters: {
@@ -719,6 +887,7 @@ const meta: Meta<typeof Search2NavigationLab> = {
   args: {
     initialStatus: "revealed",
     lastRung: "stay",
+    engine: "script",
     entry: false,
     emptyGames: false,
     pad: false,
@@ -729,6 +898,7 @@ const meta: Meta<typeof Search2NavigationLab> = {
     initialStatus: { control: "inline-radio", options: ["revealed", "hidden"] },
     lastRung: { control: "inline-radio", options: ["stay", "leave"] },
     declared: { control: false },
+    engine: { control: "inline-radio", options: ["script", "focusgroup"] },
     label: { control: false },
     testid: { control: false },
     height: { control: false },
@@ -751,7 +921,7 @@ export const AreaMap: Story = {
     const canvas = within(canvasElement);
     await withInput("key", async () => {
       for (const area of ["query", "advancedSearch", "games"]) {
-        await userEvent.keyboard("{F6}");
+        await keyboard("{F6}");
         await hud(canvas, "lab-area", area);
       }
     });
@@ -761,16 +931,17 @@ export const AreaMap: Story = {
 export const PixelGuessVsDeclared: Story = {
   parameters: {
     ...describe(
-      "The same press from the same place. Left: today's pixel-nearest guess. Right: the declared neighbor. Focus Reset in each and press Right.",
+      "The same press from the same place. Left: today's pixel-nearest guess. Right: the declared neighbor, the first area beside the full-height filters. Focus Reset in each and press Right.",
     ),
     a11y: { config: { rules: [{ id: "landmark-unique", enabled: false }] } },
   },
-  render: () => ({
+  render: (args) => ({
     components: { Search2NavigationLab },
+    setup: () => ({ args }),
     template: `
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
         <Search2NavigationLab testid="lab-guess" label="Pixel guess (today)" :declared="false" height="560px" />
-        <Search2NavigationLab testid="lab-declared" label="Declared neighbors" height="560px" />
+        <Search2NavigationLab testid="lab-declared" label="Declared neighbors" :engine="args.engine" height="560px" />
       </div>`,
   }),
   play: async ({ canvasElement }) => {
@@ -779,33 +950,40 @@ export const PixelGuessVsDeclared: Story = {
     const declared = within(canvas.getByTestId("lab-declared"));
     await withInput("key", async () => {
       focusOn(declared.getByRole("button", { name: "Reset" }));
-      await userEvent.keyboard("{ArrowRight}");
-      await expect(focusedLabel()).toBe("Sort");
+      await keyboard("{ArrowRight}");
+      await expect(declared.getByRole("searchbox")).toHaveFocus();
       focusOn(guess.getByRole("button", { name: "Reset" }));
-      await userEvent.keyboard("{ArrowRight}");
-      await expect(focusedLabel()).not.toBe("Sort");
+      await keyboard("{ArrowRight}");
+      await expect(guess.getByRole("searchbox")).not.toHaveFocus();
     });
   },
 };
 
 export const DeclaredNeighbors: Story = {
   parameters: describe(
-    "Right from any filter lands in the games. Up from the games or the filters lands in the search box. Down from the search box returns where you came from.",
+    "The filters run the full height. Right from any filter lands in the search box first, down from there lands in the games, and left from the games returns to the filters. Up from the filters reaches the panel's close, and up from there is a wall.",
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const games = canvas.getByRole("region", { name: "Games" });
+    const filters = canvas.getByRole("complementary", {
+      name: "Advanced search",
+    });
     await withInput("key", async () => {
       focusOn(canvas.getByRole("button", { name: "Year" }));
-      await userEvent.keyboard("{ArrowRight}");
-      await expect(games.contains(document.activeElement)).toBe(true);
-      await userEvent.keyboard("{ArrowUp}");
+      await keyboard("{ArrowRight}");
       await expect(canvas.getByRole("searchbox")).toHaveFocus();
-      await userEvent.keyboard("{ArrowDown}");
+      await keyboard("{ArrowDown}");
       await expect(games.contains(document.activeElement)).toBe(true);
+      await keyboard("{ArrowLeft}");
+      await expect(canvas.getByRole("button", { name: "Year" })).toHaveFocus();
       focusOn(canvas.getByRole("button", { name: "Platform" }));
-      await userEvent.keyboard("{ArrowUp}");
-      await expect(canvas.getByRole("searchbox")).toHaveFocus();
+      await keyboard("{ArrowUp}");
+      await expect(
+        within(filters).getByRole("button", { name: "Close" }),
+      ).toHaveFocus();
+      await keyboard("{ArrowUp}");
+      await hud(canvas, "lab-log", "wall: up");
     });
   },
 };
@@ -818,9 +996,9 @@ export const AreaMemory: Story = {
     const canvas = within(canvasElement);
     await withInput("key", async () => {
       focusOn(canvas.getByRole("button", { name: "Game 9" }));
-      await userEvent.keyboard("{ArrowLeft}");
+      await keyboard("{ArrowLeft}");
       await hud(canvas, "lab-area", "advancedSearch");
-      await userEvent.keyboard("{ArrowRight}");
+      await keyboard("{ArrowRight}");
       await expect(
         canvas.getByRole("button", { name: "Game 9" }),
       ).toHaveFocus();
@@ -836,8 +1014,8 @@ export const EntryPoints: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await withInput("key", async () => {
-      focusOn(canvas.getByRole("button", { name: "Platform" }));
-      await userEvent.keyboard("{ArrowRight}");
+      focusOn(canvas.getByRole("searchbox"));
+      await keyboard("{ArrowDown}");
       await expect(
         canvas.getByRole("button", { name: "Game 1" }),
       ).toHaveFocus();
@@ -872,11 +1050,11 @@ export const Walls: Story = {
     await withInput("key", async () => {
       const platform = canvas.getByRole("button", { name: "Platform" });
       focusOn(platform);
-      await userEvent.keyboard("{ArrowLeft}");
+      await keyboard("{ArrowLeft}");
       await expect(platform).toHaveFocus();
       await hud(canvas, "lab-log", "wall: left");
       focusOn(canvas.getByRole("searchbox"));
-      await userEvent.keyboard("{ArrowUp}");
+      await keyboard("{ArrowUp}");
       await expect(canvas.getByRole("searchbox")).toHaveFocus();
       await hud(canvas, "lab-log", "wall: up");
     });
@@ -892,16 +1070,16 @@ export const BackLadder: Story = {
     const canvas = within(canvasElement);
     const searchbox = canvas.getByRole("searchbox");
     await withInput("key", async () => {
-      await userEvent.type(searchbox, "zelda");
+      await typeInto(searchbox, "zelda");
       focusOn(canvas.getByRole("button", { name: "Game 3" }));
       await hud(canvas, "lab-back", "To search");
-      await userEvent.keyboard("{Escape}");
+      await keyboard("{Escape}");
       await expect(searchbox).toHaveFocus();
       await hud(canvas, "lab-back", "Clear search");
-      await userEvent.keyboard("{Escape}");
+      await keyboard("{Escape}");
       await expect(searchbox).toHaveValue("");
       await hud(canvas, "lab-back", "Leave page");
-      await userEvent.keyboard("{Escape}");
+      await keyboard("{Escape}");
       await hud(canvas, "lab-log", "would leave the page");
     });
   },
@@ -944,7 +1122,7 @@ export const AdvancedSearchHidden: Story = {
     await withInput("key", async () => {
       const first = canvas.getByRole("button", { name: "Game 1" });
       focusOn(first);
-      await userEvent.keyboard("{ArrowLeft}");
+      await keyboard("{ArrowLeft}");
       await expect(first).toHaveFocus();
       await hud(canvas, "lab-log", "wall: left");
     });
@@ -960,11 +1138,14 @@ export const EmptyArea: Story = {
     const canvas = within(canvasElement);
     const games = canvas.getByRole("region", { name: "Games" });
     await withInput("key", async () => {
-      focusOn(canvas.getByRole("button", { name: "Platform" }));
-      await userEvent.keyboard("{ArrowRight}");
+      focusOn(canvas.getByRole("searchbox"));
+      await keyboard("{ArrowDown}");
       await expect(games).toHaveFocus();
-      await userEvent.keyboard("{ArrowUp}");
+      await keyboard("{ArrowUp}");
       await expect(canvas.getByRole("searchbox")).toHaveFocus();
+      await keyboard("{ArrowDown}");
+      await keyboard("{ArrowLeft}");
+      await hud(canvas, "lab-area", "advancedSearch");
     });
   },
 };
@@ -1003,7 +1184,7 @@ export const PhoneCovered: Story = {
     await withInput("key", async () => {
       focusOn(canvas.getByRole("button", { name: "Platform" }));
       await hud(canvas, "lab-back", "Close filters");
-      await userEvent.keyboard("{Escape}");
+      await keyboard("{Escape}");
       await waitFor(() =>
         expect(
           canvas.queryByRole("complementary", { name: "Advanced search" }),

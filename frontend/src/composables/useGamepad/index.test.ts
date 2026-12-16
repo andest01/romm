@@ -13,6 +13,8 @@ import {
   EXIT_CHORD_HOLD_MS,
   isPadEvent,
   PAD_BUTTON,
+  RIGHT_STICK_REARM,
+  rightStickFlick,
   useGamepad,
 } from "./index";
 
@@ -164,6 +166,77 @@ describe("useGamepad", () => {
     expect(isPadEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }))).toBe(
       false,
     );
+  });
+
+  describe("right stick", () => {
+    let flicks: string[] = [];
+    const onFlick = (e: CustomEvent<{ direction: string }>) =>
+      flicks.push(e.detail.direction);
+
+    beforeEach(() => {
+      flicks = [];
+      window.addEventListener("gamepad:rightstick", onFlick);
+    });
+
+    afterEach(() => {
+      window.removeEventListener("gamepad:rightstick", onFlick);
+    });
+
+    function padWithRightStick(x: number, y: number): Gamepad {
+      return gamepadFixture({ axes: [0, 0, x, y] });
+    }
+
+    it("sends one flick per push, and no arrow keys", () => {
+      installOnMouse(padWithRightStick(PUSHED, 0));
+
+      step();
+      step();
+
+      expect(flicks).toEqual(["right"]);
+      expect(keys).toEqual([]);
+      expect(modality.value).toBe("pad");
+    });
+
+    it("flicks again once the stick comes back toward the centre", () => {
+      let stick: [number, number] = [0, -PUSHED];
+      installOnMouse(() => [padWithRightStick(...stick)]);
+
+      step();
+      stick = [0, RIGHT_STICK_REARM - 0.1];
+      step();
+      stick = [0, PUSHED];
+      step();
+
+      expect(flicks).toEqual(["up", "down"]);
+    });
+
+    it("stays armed-off while the stick wobbles between rearm and threshold", () => {
+      let stick: [number, number] = [PUSHED, 0];
+      installOnMouse(() => [padWithRightStick(...stick)]);
+
+      step();
+      stick = [AXIS_THRESHOLD - 0.1, 0];
+      step();
+      stick = [PUSHED, 0];
+      step();
+
+      expect(flicks).toEqual(["right"]);
+    });
+
+    it("stays quiet while the emulator owns the pad", () => {
+      installOnMouse(padWithRightStick(PUSHED, 0));
+      storePlaying().setPlaying(true);
+
+      step();
+
+      expect(flicks).toEqual([]);
+    });
+
+    it("reads the axis pushed furthest", () => {
+      expect(rightStickFlick(0.6, -0.9)).toBe("up");
+      expect(rightStickFlick(-0.9, 0.6)).toBe("left");
+      expect(rightStickFlick(0.2, 0.3)).toBeNull();
+    });
   });
 
   describe("bumpers", () => {

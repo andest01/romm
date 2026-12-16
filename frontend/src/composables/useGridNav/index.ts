@@ -38,7 +38,7 @@ import { useRoute } from "vue-router";
 import { useInputModality } from "@/composables/useInputModality";
 import storeFocusRestoration from "@/stores/focusRestoration";
 import { focusFromInput } from "@/utils/autofocus";
-import { FOCUSABLE_SELECTOR } from "@/utils/spatialNav";
+import { FOCUS_KEY_ATTRIBUTE, FOCUSABLE_SELECTOR } from "@/utils/spatialNav";
 
 export interface UseGridNavOptions {
   /** Selector for the tiles of a wrapping CSS grid. Rows are rebuilt from
@@ -65,6 +65,7 @@ export interface UseGridNavOptions {
   /** Renders the grid's first or last row when it virtualises its rows, so
    *  Ctrl+Home / Ctrl+End can reach rows that aren't mounted. */
   revealEdge?: (edge: "first" | "last") => void;
+  autofocus?: boolean;
 }
 
 const GRID_KEYS = new Set([
@@ -166,7 +167,7 @@ export function useGridNav(
   function focusKeyOf(node: HTMLElement | null): string | null {
     let cursor: HTMLElement | null = node;
     while (cursor && cursor !== rootRef.value) {
-      const key = cursor.getAttribute("data-focus-key");
+      const key = cursor.getAttribute(FOCUS_KEY_ATTRIBUTE);
       if (key) return key;
       cursor = cursor.parentElement;
     }
@@ -176,8 +177,10 @@ export function useGridNav(
   // A cell's own `[data-focus-key]`, or that of the tile inside it.
   function cellKey(cell: HTMLElement): string | null {
     return (
-      cell.getAttribute("data-focus-key") ??
-      cell.querySelector("[data-focus-key]")?.getAttribute("data-focus-key") ??
+      cell.getAttribute(FOCUS_KEY_ATTRIBUTE) ??
+      cell
+        .querySelector(`[${FOCUS_KEY_ATTRIBUTE}]`)
+        ?.getAttribute(FOCUS_KEY_ATTRIBUTE) ??
       null
     );
   }
@@ -194,6 +197,16 @@ export function useGridNav(
       ? options.getRows()
       : Array.from(root?.querySelectorAll<HTMLElement>(rowSelector) ?? []);
     return rowEls.map((el) => ({ el, cells: getCells(el) }));
+  }
+
+  function cellOf(target: HTMLElement): HTMLElement | undefined {
+    if (!options.cellSelector) {
+      return rows()
+        .flatMap((row) => row.cells)
+        .find((c) => c.contains(target));
+    }
+    const cell = target.closest<HTMLElement>(options.cellSelector);
+    return cell && rootRef.value?.contains(cell) ? cell : undefined;
   }
 
   function focusableIn(el: HTMLElement): HTMLElement {
@@ -477,6 +490,7 @@ export function useGridNav(
   // Runs as late children arrive (fetches finishing, skeletons swapping to
   // cards), so pad focus lands on the first cell once it shows up.
   function maybeAutofocus() {
+    if (options.autofocus === false) return;
     if (modality.value !== "pad") return;
     if (!rootRef.value) return;
     if (rootRef.value.contains(document.activeElement)) return;
@@ -494,9 +508,7 @@ export function useGridNav(
     const key = focusKeyOf(target);
     if (key) focusStore.save(route.fullPath, key);
     if (options.roving) {
-      const cell = rows()
-        .flatMap((row) => row.cells)
-        .find((c) => c.contains(target));
+      const cell = cellOf(target);
       const cellFocusKey = cell ? cellKey(cell) : null;
       if (cellFocusKey && cellFocusKey !== activeKey) {
         activeKey = cellFocusKey;

@@ -13,6 +13,8 @@ export const FOCUSABLE_SELECTOR = [
   .map((selector) => `${selector}:not([tabindex='-1'])`)
   .join(",");
 
+export const FOCUS_KEY_ATTRIBUTE = "data-focus-key";
+
 export type SpatialDirection = "up" | "down" | "left" | "right";
 
 export const ARROW_DIRECTIONS: Record<string, SpatialDirection | undefined> = {
@@ -71,6 +73,11 @@ export function spatialScore(
   // A candidate outside the 45 degree cone is a diagonal: taken only when
   // nothing lies inside it, such as a top bar off to one side.
   return orthoGap > gap ? score + DIAGONAL_PENALTY : score;
+}
+
+export function isDiagonal(from: Box, to: Box, dir: SpatialDirection): boolean {
+  const score = spatialScore(from, to, dir);
+  return score !== null && score >= DIAGONAL_PENALTY;
 }
 
 /** The candidate closest to `from` in `dir`, or null when none lies that way. */

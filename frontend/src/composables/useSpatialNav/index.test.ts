@@ -18,7 +18,7 @@ import {
   pushEscapable,
 } from "@/lib/overlays/RDialog/escapeStack";
 import storePlaying from "@/stores/playing";
-import { useSpatialNav } from "./index";
+import { SPATIAL_NAV_MANUAL_ATTRIBUTE, useSpatialNav } from "./index";
 
 vi.mock("vue-router", () => ({
   useRoute: () => ({ fullPath: "/rom/1" }),
@@ -208,6 +208,22 @@ describe("useSpatialNav", () => {
     press("ArrowRight");
 
     expect(document.activeElement).toBe(el("fav"));
+  });
+
+  it("leaves the moves to a container that steers its own arrows", () => {
+    el("play").setAttribute(SPATIAL_NAV_MANUAL_ATTRIBUTE, "");
+    el("play").focus();
+
+    expect(press("ArrowUp").defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(el("play"));
+  });
+
+  it("still steps the caret inside a container that steers its own arrows", () => {
+    const input = field("input", "abc", 1);
+    input.setAttribute(SPATIAL_NAV_MANUAL_ATTRIBUTE, "");
+
+    expect(press("ArrowRight", { pad: true }).defaultPrevented).toBe(true);
+    expect(input.selectionStart).toBe(2);
   });
 
   it("does nothing when no control lies in the direction", () => {

@@ -191,6 +191,44 @@ describe("useGridNav autofocus", () => {
 
     expect(focusedHref()).toBe("/rom/1");
   });
+
+  const ManualGrid = defineComponent({
+    setup() {
+      const root = ref<HTMLElement | null>(null);
+      useGridNav(root, { rowSelector: ".row", autofocus: false });
+      return () =>
+        h(
+          "div",
+          { ref: root },
+          Array.from({ length: rows.value }, (_, row) =>
+            h("div", { class: "row" }, [
+              h("a", { href: `/rom/${row + 1}` }, "Game"),
+            ]),
+          ),
+        );
+    },
+  });
+
+  it("never takes pad focus with autofocus off, as rows arrive", async () => {
+    setModality("pad");
+    mount(ManualGrid, { attachTo: document.body });
+
+    rows.value = 2;
+    await frame();
+
+    expect(focusedHref()).toBeNull();
+  });
+
+  it("never takes focus with autofocus off, when a pad is picked up", async () => {
+    rows.value = 2;
+    mount(ManualGrid, { attachTo: document.body });
+    await frame();
+
+    setModality("pad");
+    await frame();
+
+    expect(focusedHref()).toBeNull();
+  });
 });
 
 const TILE = 100;
