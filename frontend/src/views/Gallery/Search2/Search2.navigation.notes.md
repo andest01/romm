@@ -8,9 +8,12 @@ How a gamer moves around Search2, written down exactly as it works today.
 
 | Piece                                            | File                                             | Status                  |
 | ------------------------------------------------ | ------------------------------------------------ | ----------------------- |
-| The rules (pure, no Vue)                         | `Search2.navigation.ts`                          | Built, unit tested      |
-| Area jumps (F6, LT / RT), landmarks, focus frame | `Search2.layout.vue`, `Search2.waypoints.ts`     | Built, in the layout    |
-| D-pad crossing, memory, walls, back table, Y     | `Search2.layout.navigation.stories.ts` (the lab) | Prototype, stories only |
+| The rules (pure, no Vue)                         | `Search2.navigation.ts`, `waypoints.matrix.ts`   | Built, unit tested      |
+| F6 and right stick jumps, landmarks, focus frame | `Search2.layout.vue`, `waypoints.engine.ts`      | Built, in the layout    |
+| D-pad crossing, memory, walls, back table, Y     | `Search2.layout.vue`, `Search2.back.ts`          | Built, in the layout    |
+| LT / RT open and close the panels                | `Search2.panels.ts`                              | Built, in the layout    |
+| Transition event, wall feel                      | `src/waypoints/`                                 | Built, in the layout    |
+| Prompt bar, gliding frame                        | `Search2.layout.navigation.stories.ts` (the lab) | Prototype, stories only |
 
 ## 1. Why
 
@@ -33,8 +36,8 @@ The layout describes itself as a matrix of areas. Everything else is derived fro
 flowchart LR
   M["Matrix<br/>(one per layout state)"]
   M --> A["CSS grid-template-areas<br/>search2NavigationGridAreas"]
-  M --> N["Neighbors per direction<br/>search2NavigationNeighbors"]
-  M --> O["F6 / LT / RT order<br/>search2NavigationOrder"]
+  M --> N["Neighbors per direction<br/>waypointsNeighbors"]
+  M --> O["F6 order<br/>waypointsOrder"]
 ```
 
 There are three matrices; `search2NavigationMatrixFor(status, coversGames)` picks one.
@@ -87,14 +90,18 @@ flowchart TD
   NB -- no --> W[Wall: nudge the frame, rumble the pad]
 ```
 
-LT / RT and F6 skip all of this: the layout jumps straight to the previous or next area and focuses the area itself, so a screen reader announces it.
+F6 and the right stick skip all of this and jump straight to an area: F6 to the next or previous one, the stick to the neighbor it points at. Both resume the same way: if the area remembers a control, focus lands on it, so A picks up where you left off. Otherwise focus lands on the area itself, so a screen reader announces it.
+
+> "When i use the Right Stick to enter into a region, if there is a "remembered" item i would like it to be focused if possible."
+
+> "harmony between F6 and sticks should be achieved. sticks go first"
 
 ## 4. Entering an area
 
 When focus crosses into an area, it lands on the first of these that exists:
 
 1. **Memory:** the control you last focused there. It's kept by `data-focus-key` when the control has one, so it survives a reload or a reorder (`MemorySurvivesReorder`).
-2. **The entry point:** the control marked `data-search2-entry` (`EntryPoints`).
+2. **The entry point:** the control marked `data-waypoint-entry` (`EntryPoints`).
 3. **The first visible control.**
 4. **The area itself**, so an empty area still takes focus and never traps you (`EmptyArea`).
 
@@ -139,7 +146,8 @@ stateDiagram-v2
 | D-pad / stick  | Move (section 3)                                           |
 | A              | Activate the focused control                               |
 | B              | One rung back (section 5)                                  |
-| LT / RT        | Previous / next area                                       |
+| LT / RT        | Open / close the advanced search / details                 |
+| Right stick    | Jump to the area it points at (section 3)                  |
 | Y              | Toggle the advanced search; focus goes in, then comes back |
 | X              | The current area's own action (games: shuffle in the lab)  |
 | LB / RB, Start | Stay with AppNav                                           |
@@ -192,17 +200,20 @@ What navigation needs from the store, and where the store comes up short:
 
 - B's last step: leave the page, or stay at the empty query (`BackTable`, the `lastStep` control).
 - Do Y and X mean the right things (`VirtualPad`, `PromptBar`)?
-- Edge logic in Search2 only, or a `nav:edge` hook in `useSpatialNav` for the whole app?
+- ~~Edge logic in Search2 only, or a `nav:edge` hook in `useSpatialNav` for the whole app?~~ Walls stay walls. Nothing falls through to AppNav.
+
+  > "walls have excellent feedback now, so leave the walls as walls. they tell the user "no" and users are satisfied."
+
 - The prompt bar now or later?
 
 ## 11. Phases
 
 - **P0 (done):** this spec, the pure rules, the lab stories, and the panel focus treatment.
-- **P1:** the layout's CSS areas come from the matrix, and D-pad edges cross to declared neighbors.
-- **P2:** memory and entry points in the layout; the games' memory reads `activeRomId`.
-- **P3:** the back table and Y (a `toggleAdvancedSearch` emit), plus the store's `clearQuery`.
+- **P1 (done):** the layout's CSS areas come from the matrix, and D-pad edges cross to declared neighbors.
+- **P2 (done, one gap):** memory and entry points in the layout. The games' memory does not read `activeRomId` yet.
+- **P3 (done):** the back table and Y (a `toggleAdvancedSearch` emit), plus a `clearQuery` emit.
 - **P4:** the prompt bar and the gliding frame.
-- **P5:** propose `nav:edge` upstream to `useSpatialNav`.
+- ~~**P5:** propose `nav:edge` upstream to `useSpatialNav`.~~ Dropped: walls stay walls.
 
 ## 12. The lab stories
 

@@ -176,7 +176,7 @@ const sizeTestFrame = async (width: number, height: number) => {
 const panels = (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
   const games = canvasElement.querySelector<HTMLElement>(
-    '[data-search2-waypoint="games"]',
+    '[data-waypoint="games"]',
   );
   if (!games) throw new Error("the games area did not render");
   return {

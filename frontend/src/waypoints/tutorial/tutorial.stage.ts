@@ -7,11 +7,6 @@ import {
   type PropType,
 } from "vue";
 import { SPATIAL_NAV_MANUAL_ATTRIBUTE } from "@/composables/useSpatialNav";
-import { search2NavigationHeader } from "@/views/Gallery/Search2/Search2.navigation";
-import {
-  SEARCH2_WAYPOINT_ATTRIBUTE,
-  useSearch2Waypoints,
-} from "@/views/Gallery/Search2/Search2.waypoints";
 import { WaypointsTutorialHud } from "@/waypoints/tutorial/tutorial.hud";
 import {
   WAYPOINTS_TUTORIAL_KEY,
@@ -23,7 +18,14 @@ import {
   waypointsTutorialOrder,
   type WaypointsTutorialMap,
 } from "@/waypoints/tutorial/tutorial.maps";
+import { useWaypoints } from "@/waypoints/waypoints.engine";
+import { WAYPOINTS_ENTRY_ATTRIBUTE } from "@/waypoints/waypoints.entry";
 import { useWaypointsFeel } from "@/waypoints/waypoints.feel";
+import {
+  WAYPOINTS_ATTRIBUTE,
+  WAYPOINTS_ZONE_ATTRIBUTE,
+  waypointsHeader,
+} from "@/waypoints/waypoints.matrix";
 
 export interface WaypointsTutorialCallouts {
   areas: boolean;
@@ -52,7 +54,7 @@ export const WaypointsTutorialStage = defineComponent({
     const here = ref<string | null>(null);
 
     const waypoints = markRaw(
-      useSearch2Waypoints(root, matrix, {
+      useWaypoints(root, matrix, {
         order: waypointsTutorialOrder(props.map),
         arrive: () => undefined,
         panels: {},
@@ -83,14 +85,16 @@ export const WaypointsTutorialStage = defineComponent({
 
     const titleId = (id: string) => `tutorial-${props.map.id}-${id}-title`;
     const header = (id: string) =>
-      search2NavigationHeader(`${props.map.areas[id]?.label ?? id} header`);
+      waypointsHeader(`${props.map.areas[id]?.label ?? id} header`);
 
     return {
       stateKeys: WAYPOINTS_TUTORIAL_STATE_KEYS,
       titleId,
       header,
       SPATIAL_NAV_MANUAL_ATTRIBUTE,
-      SEARCH2_WAYPOINT_ATTRIBUTE,
+      WAYPOINTS_ATTRIBUTE,
+      WAYPOINTS_ZONE_ATTRIBUTE,
+      WAYPOINTS_ENTRY_ATTRIBUTE,
       waypoints,
       here,
       gridStyle,
@@ -117,7 +121,7 @@ export const WaypointsTutorialStage = defineComponent({
           class="tutorial-area"
           :class="{ 'tutorial-area--here': here === id }"
           :style="{ gridArea: id }"
-          :[SEARCH2_WAYPOINT_ATTRIBUTE]="id"
+          :[WAYPOINTS_ATTRIBUTE]="id"
           tabindex="-1"
           :aria-labelledby="titleId(id)"
         >
@@ -140,7 +144,7 @@ export const WaypointsTutorialStage = defineComponent({
               </span>
             </button>
           </header>
-          <div class="tutorial-area__content" data-search2-zone="content">
+          <div class="tutorial-area__content" :[WAYPOINTS_ZONE_ATTRIBUTE]="'content'">
             <h2 v-if="!map.areas[id].chrome" :id="titleId(id)" class="tutorial-area__title">{{ map.areas[id].label }}</h2>
             <button
               v-for="label in map.areas[id].content"
@@ -148,7 +152,7 @@ export const WaypointsTutorialStage = defineComponent({
               type="button"
               class="tutorial-control"
               :data-focus-key="id + ':' + label"
-              :data-search2-entry="map.areas[id].entry === label ? '' : undefined"
+              :[WAYPOINTS_ENTRY_ATTRIBUTE]="map.areas[id].entry === label ? '' : undefined"
             >
               <span class="tutorial-control__label">{{ label }}</span>
               <span class="tutorial-state" aria-hidden="true">
@@ -207,10 +211,10 @@ export const WAYPOINTS_TUTORIAL_STYLES = `
   .tutorial-control { position: relative; box-sizing: border-box; display: inline-flex; flex: none; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; width: 11rem; height: 6.9rem; padding: 10px 14px; text-align: start; color: var(--r-color-fg); background: var(--r-color-bg); border: 1px solid var(--r-color-border); border-radius: var(--r-radius-sm); font: inherit; cursor: pointer; }
   .tutorial-control__label { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
   .tutorial-control:focus { outline: 3px solid var(--r-color-brand-primary); outline-offset: 2px; background: color-mix(in srgb, var(--r-color-brand-primary) 18%, var(--r-color-bg)); }
-  .tutorial-stage--areas .tutorial-area::before { content: "area: " attr(data-search2-waypoint) / ""; position: absolute; inset-block-start: -0.9em; inset-inline-start: var(--r-space-3); z-index: 1; padding: 0 var(--r-space-2); font-size: 13px; font-weight: 700; color: var(--r-color-brand-on-primary); background: var(--r-color-brand-primary-solid); border-radius: var(--r-radius-sm); }
-  .tutorial-stage--zones [data-search2-zone] { position: relative; outline: 2px dotted ${WAYPOINTS_TUTORIAL_KEY.zone.color}; outline-offset: -3px; }
-  .tutorial-stage--zones [data-search2-zone]::after { content: "zone: " attr(data-search2-zone) / ""; position: absolute; inset-block-end: 2px; inset-inline-end: 6px; font-size: 12px; color: ${WAYPOINTS_TUTORIAL_KEY.zone.color}; pointer-events: none; }
-  .tutorial-stage--entries [data-search2-entry]::before { content: "entry mark" / ""; position: absolute; inset-block-start: -1.3em; inset-inline-start: 0; padding: 0 4px; font-size: 11px; font-weight: 700; color: var(--r-color-fg); background: var(--r-color-surface); border-inline-start: 4px solid ${WAYPOINTS_TUTORIAL_KEY.marked.color}; white-space: nowrap; }
+  .tutorial-stage--areas .tutorial-area::before { content: "area: " attr(${WAYPOINTS_ATTRIBUTE}) / ""; position: absolute; inset-block-start: -0.9em; inset-inline-start: var(--r-space-3); z-index: 1; padding: 0 var(--r-space-2); font-size: 13px; font-weight: 700; color: var(--r-color-brand-on-primary); background: var(--r-color-brand-primary-solid); border-radius: var(--r-radius-sm); }
+  .tutorial-stage--zones [${WAYPOINTS_ZONE_ATTRIBUTE}] { position: relative; outline: 2px dotted ${WAYPOINTS_TUTORIAL_KEY.zone.color}; outline-offset: -3px; }
+  .tutorial-stage--zones [${WAYPOINTS_ZONE_ATTRIBUTE}]::after { content: "zone: " attr(${WAYPOINTS_ZONE_ATTRIBUTE}) / ""; position: absolute; inset-block-end: 2px; inset-inline-end: 6px; font-size: 12px; color: ${WAYPOINTS_TUTORIAL_KEY.zone.color}; pointer-events: none; }
+  .tutorial-stage--entries [${WAYPOINTS_ENTRY_ATTRIBUTE}]::before { content: "entry mark" / ""; position: absolute; inset-block-start: -1.3em; inset-inline-start: 0; padding: 0 4px; font-size: 11px; font-weight: 700; color: var(--r-color-fg); background: var(--r-color-surface); border-inline-start: 4px solid ${WAYPOINTS_TUTORIAL_KEY.marked.color}; white-space: nowrap; }
   .tutorial-stage--focus-keys [data-focus-key]::after { content: attr(data-focus-key) / ""; position: absolute; inset-block-start: 12px; inset-inline-end: 10px; font-size: 11px; color: var(--r-color-fg-secondary); }
   .tutorial-hud { display: flex; flex-direction: column; gap: var(--r-space-4); min-height: 0; overflow: auto; }
   .tutorial-hud__block { padding: var(--r-space-3); border: 1px solid var(--r-color-border); border-radius: var(--r-radius-md); background: var(--r-color-surface); }

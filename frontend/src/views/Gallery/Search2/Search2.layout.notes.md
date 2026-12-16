@@ -18,11 +18,11 @@ The frame of the search page. "let's force Layout to earn its keep." It owns thr
 ## Travel
 
 - **F6 / Shift+F6** steps forward and back through the reachable waypoints, round and round, like a browser or desktop app. With Ctrl, Alt or Meta it is left alone.
-- **Pad LT / RT** does the same. LB / RB stay with AppNav's section cycling.
+- **Pad LT / RT** open and close the advanced search and details (`Search2.panels.ts`). LB / RB stay with AppNav's section cycling.
 - **Reachable** means drawn and visible: a hidden advanced search is skipped, and on phones the covered games are skipped.
-- **Arrival** focuses the waypoint itself (`tabindex="-1"`), so a screen reader announces the landmark, and emits `waypoint` with its id. Focus goes through `focusFromInput`, so keyboard and pad get RomM's ring.
-- **Announced keys.** Every waypoint carries `aria-keyshortcuts="F6 Shift+F6"` (`SEARCH2_WAYPOINT_KEYSHORTCUTS`), so a screen reader says how to leave.
-- **The convention is Search2's own.** "This should be search 2 only conventions. We're showing people cool shit." It lives in `Search2.waypoints.ts` (`useSearch2Waypoints`).
+- **Arrival** focuses the control you last used in that waypoint, so A picks up where you left off. With nothing remembered it focuses the waypoint itself (`tabindex="-1"`), so a screen reader announces the landmark. Either way it emits `waypoint` with its id. Focus goes through `focusFromInput`, so keyboard and pad get RomM's ring.
+- **Announced keys.** Every waypoint carries `aria-keyshortcuts="F6 Shift+F6"` (`WAYPOINTS_KEYSHORTCUTS`), so a screen reader says how to leave.
+- **The convention started as Search2's own.** "This should be search 2 only conventions. We're showing people cool shit." It has since moved out so other pages can use it: "the goal is splitting, so other domains can have the juice too." It lives in `src/waypoints/` (`useWaypoints`).
 
 ## Transitions
 

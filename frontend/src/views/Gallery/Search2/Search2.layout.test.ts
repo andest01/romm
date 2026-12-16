@@ -64,7 +64,7 @@ function padButton(name: string) {
 }
 
 function focusedWaypoint(): string | null {
-  return document.activeElement?.getAttribute("data-search2-waypoint") ?? null;
+  return document.activeElement?.getAttribute("data-waypoint") ?? null;
 }
 
 function viewOf(wrapper: ReturnType<typeof mountLayout>, view: string) {
@@ -141,7 +141,7 @@ describe("Search2.layout areas", () => {
 describe("Search2.layout waypoints", () => {
   it("announces the waypoint keys on every area", () => {
     const wrapper = mountLayout("revealed");
-    const areas = wrapper.findAll("[data-search2-waypoint]");
+    const areas = wrapper.findAll("[data-waypoint]");
 
     expect(areas).toHaveLength(3);
     areas.forEach((area) =>
@@ -341,7 +341,7 @@ describe("Search2.layout details on desktop", () => {
   it("sends Escape from the games up to the search", () => {
     mountLayout("hidden");
     const tile = document.querySelector<HTMLElement>(
-      '[data-search2-waypoint="games"] button',
+      '[data-waypoint="games"] button',
     );
     if (!tile) throw new Error("the games probe did not render");
     tile.focus();
@@ -355,7 +355,7 @@ describe("Search2.layout details on desktop", () => {
 
     expect(key.defaultPrevented).toBe(true);
     expect(
-      document.activeElement?.closest('[data-search2-waypoint="query"]'),
+      document.activeElement?.closest('[data-waypoint="query"]'),
     ).not.toBeNull();
   });
 
@@ -418,7 +418,7 @@ describe("Search2.layout details on desktop", () => {
     (waypoint, event) => {
       const wrapper = mountLayout("revealed", "revealed");
       const control = wrapper
-        .get(`[data-search2-waypoint="${waypoint}"]`)
+        .get(`[data-waypoint="${waypoint}"]`)
         .find("button");
       control.element.focus();
 
@@ -723,6 +723,18 @@ describe("Search2.layout right stick", () => {
       flick("up");
       expect(focusedWaypoint()).toBe("query");
       flick("down");
+
+      expect(document.activeElement).toBe(gamesButton());
+    });
+
+    it("resumes the same way with F6 as with the stick", async () => {
+      mountLayout("hidden");
+      await nextTick();
+      gamesButton().focus();
+
+      press("F6");
+      expect(focusedWaypoint()).toBe("query");
+      press("F6");
 
       expect(document.activeElement).toBe(gamesButton());
     });

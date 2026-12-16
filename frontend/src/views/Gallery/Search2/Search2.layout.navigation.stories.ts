@@ -22,7 +22,14 @@ import {
   FOCUSABLE_SELECTOR,
   type SpatialDirection,
 } from "@/utils/spatialNav";
+import { WAYPOINTS_ENTRY_ATTRIBUTE } from "@/waypoints/waypoints.entry";
 import { waypointsRumble, waypointsShake } from "@/waypoints/waypoints.feel";
+import {
+  WAYPOINTS_ATTRIBUTE,
+  waypointsNeighbor,
+  waypointsNeighbors,
+  waypointsOrder,
+} from "@/waypoints/waypoints.matrix";
 import {
   SEARCH2_WAYPOINTS,
   type Search2LayoutProps,
@@ -35,13 +42,9 @@ import {
   search2NavigationBackStep,
   search2NavigationGridAreas,
   search2NavigationMatrixFor,
-  search2NavigationNeighbor,
-  search2NavigationNeighbors,
-  search2NavigationOrder,
   type Search2NavigationBackStep,
   type Search2NavigationLastStep,
 } from "./Search2.navigation";
-import { SEARCH2_WAYPOINT_ATTRIBUTE } from "./Search2.waypoints";
 
 const FILTERS = [
   "Platform",
@@ -132,7 +135,7 @@ function labelOf(el: Element | null): string {
   return (
     el.getAttribute("aria-label") ??
     el.textContent?.trim() ??
-    el.getAttribute(SEARCH2_WAYPOINT_ATTRIBUTE) ??
+    el.getAttribute(WAYPOINTS_ATTRIBUTE) ??
     "something"
   );
 }
@@ -200,7 +203,7 @@ const Search2NavigationLab = defineComponent({
       }),
     );
     const matrixOrder = computed(() =>
-      search2NavigationOrder(matrix.value, SEARCH2_WAYPOINTS),
+      waypointsOrder(matrix.value, SEARCH2_WAYPOINTS),
     );
     const backStep = computed(() =>
       search2NavigationBackStep({
@@ -229,15 +232,15 @@ const Search2NavigationLab = defineComponent({
     function areaEl(waypoint: Search2Waypoint): HTMLElement | null {
       return (
         root.value?.querySelector<HTMLElement>(
-          `[${SEARCH2_WAYPOINT_ATTRIBUTE}="${waypoint}"]`,
+          `[${WAYPOINTS_ATTRIBUTE}="${waypoint}"]`,
         ) ?? null
       );
     }
 
     function areaOf(el: Element | null): Search2Waypoint | null {
       const value = el
-        ?.closest(`[${SEARCH2_WAYPOINT_ATTRIBUTE}]`)
-        ?.getAttribute(SEARCH2_WAYPOINT_ATTRIBUTE);
+        ?.closest(`[${WAYPOINTS_ATTRIBUTE}]`)
+        ?.getAttribute(WAYPOINTS_ATTRIBUTE);
       return isSearch2Waypoint(value) ? value : null;
     }
 
@@ -269,7 +272,7 @@ const Search2NavigationLab = defineComponent({
         return remembered;
       }
       return (
-        el.querySelector<HTMLElement>("[data-search2-entry]") ??
+        el.querySelector<HTMLElement>(`[${WAYPOINTS_ENTRY_ATTRIBUTE}]`) ??
         controlsIn(el)[0] ??
         el
       );
@@ -330,7 +333,7 @@ const Search2NavigationLab = defineComponent({
         el.setAttribute(NAV_AREA_ATTRIBUTE, waypoint);
         for (const direction of NAV_DIRECTIONS) {
           const names = present.includes(waypoint)
-            ? search2NavigationNeighbors(matrix.value, waypoint, direction)
+            ? waypointsNeighbors(matrix.value, waypoint, direction)
             : [];
           if (names.length > 0) {
             el.setAttribute(
@@ -432,7 +435,7 @@ const Search2NavigationLab = defineComponent({
       } else if (moveFocus(active, direction, el)) {
         return;
       }
-      const next = search2NavigationNeighbor(
+      const next = waypointsNeighbor(
         matrix.value,
         area,
         direction,
@@ -654,7 +657,7 @@ const Search2NavigationLab = defineComponent({
                           type: "button",
                           style: tileStyle,
                           "data-focus-key": `rom-${n}`,
-                          "data-search2-entry":
+                          [WAYPOINTS_ENTRY_ATTRIBUTE]:
                             props.entry && n === order.value[0]
                               ? ""
                               : undefined,
@@ -982,7 +985,7 @@ export const AreaMemory: Story = {
 export const EntryPoints: Story = {
   args: { entry: true },
   parameters: describe(
-    "The first visit lands on the area's data-search2-entry: the first game, not the toolbar.",
+    "The first visit lands on the area's data-waypoint-entry: the first game, not the toolbar.",
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

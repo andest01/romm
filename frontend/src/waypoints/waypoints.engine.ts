@@ -24,19 +24,8 @@ import {
   FOCUS_KEY_ATTRIBUTE,
   FOCUSABLE_SELECTOR,
 } from "@/utils/spatialNav";
-import type { Search2Waypoint } from "@/views/Gallery/Search2/Search2.layout";
 import {
-  SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE,
-  SEARCH2_NAVIGATION_ZONE_ATTRIBUTE,
-  search2NavigationNeighbor,
-  search2NavigationNeighbors,
-  search2NavigationOrder,
-  search2NavigationPath,
-  search2NavigationZoneMatrix,
-  type Search2NavigationDirection,
-  type Search2NavigationMatrix,
-} from "@/views/Gallery/Search2/Search2.navigation";
-import {
+  WAYPOINTS_ENTRY_ATTRIBUTE,
   WAYPOINTS_ENTRY_LADDER,
   type WaypointsEntryRung,
   type WaypointsZone,
@@ -46,16 +35,23 @@ import {
   type WaypointsInput,
   type WaypointsStep,
 } from "@/waypoints/waypoints.events";
+import {
+  WAYPOINTS_ATTRIBUTE,
+  WAYPOINTS_ZONE_ATTRIBUTE,
+  waypointsNeighbor,
+  waypointsNeighbors,
+  waypointsOrder,
+  waypointsPath,
+  waypointsZoneMatrix,
+  type WaypointsDirection,
+  type WaypointsMatrix,
+} from "@/waypoints/waypoints.matrix";
 
-export type Search2WaypointStep = WaypointsStep;
+export const WAYPOINTS_KEY = "F6";
 
-export const SEARCH2_WAYPOINT_KEY = "F6";
+export const WAYPOINTS_KEYSHORTCUTS = `${WAYPOINTS_KEY} Shift+${WAYPOINTS_KEY}`;
 
-export const SEARCH2_WAYPOINT_KEYSHORTCUTS = `${SEARCH2_WAYPOINT_KEY} Shift+${SEARCH2_WAYPOINT_KEY}`;
-
-export const SEARCH2_WAYPOINT_ATTRIBUTE = "data-search2-waypoint";
-
-export interface Search2WaypointsOptions<W extends string = Search2Waypoint> {
+export interface WaypointsOptions<W extends string> {
   order: readonly W[];
   arrive: (waypoint: W) => void;
   entered?: (
@@ -67,18 +63,18 @@ export interface Search2WaypointsOptions<W extends string = Search2Waypoint> {
   home: () => W;
 }
 
-interface Search2WaypointMemory {
+interface WaypointsMemory {
   element: HTMLElement;
   key: string | null;
 }
 
-export interface Search2WaypointEntry {
+export interface WaypointsEntry {
   element: HTMLElement;
   rung: WaypointsEntryRung;
   zone: WaypointsZone | null;
 }
 
-export type Search2WaypointEvent<W extends string = Search2Waypoint> =
+export type WaypointsEvent<W extends string> =
   | { kind: "arrived"; waypoint: W }
   | {
       kind: "entered";
@@ -87,34 +83,31 @@ export type Search2WaypointEvent<W extends string = Search2Waypoint> =
       zone: WaypointsZone | null;
     };
 
-export interface Search2Waypoints<W extends string = Search2Waypoint> {
-  readonly matrix: Readonly<Ref<Search2NavigationMatrix<W>>>;
-  zonesOf(waypoint: W): Search2NavigationMatrix<WaypointsZone>;
-  observe(listener: (event: Search2WaypointEvent<W>) => void): () => void;
+export interface Waypoints<W extends string> {
+  readonly matrix: Readonly<Ref<WaypointsMatrix<W>>>;
+  zonesOf(waypoint: W): WaypointsMatrix<WaypointsZone>;
+  observe(listener: (event: WaypointsEvent<W>) => void): () => void;
   elementOf(waypoint: W): HTMLElement | null;
   waypointOf(element: Element | null): W | null;
   pathOf(element: Element | null): string | null;
-  peek(waypoint: W): Search2WaypointEntry | null;
-  peekZone(waypoint: W, zone: WaypointsZone): Search2WaypointEntry | null;
+  peek(waypoint: W): WaypointsEntry | null;
+  peekZone(waypoint: W, zone: WaypointsZone): WaypointsEntry | null;
   rememberedInZone(waypoint: W, zone: WaypointsZone): HTMLElement | null;
   current(): W | null;
   goTo(waypoint: W): void;
   enter(waypoint: W, options?: { remembered?: boolean }): void;
-  step(step: Search2WaypointStep): void;
-  jump(direction: Search2NavigationDirection): void;
+  step(step: WaypointsStep): void;
+  jump(direction: WaypointsDirection): void;
   transition(input: WaypointsInput, run: () => void): Promise<void>;
 }
 
-const SEARCH2_WAYPOINTS_ROOTS = new Map<
-  HTMLElement,
-  Search2Waypoints<string>
->();
+const WAYPOINTS_ROOTS = new Map<HTMLElement, Waypoints<string>>();
 
-export function search2WaypointsIn(
+export function waypointsIn(
   container: HTMLElement | null,
-): Search2Waypoints<string> | null {
+): Waypoints<string> | null {
   if (!container) return null;
-  for (const [root, waypoints] of SEARCH2_WAYPOINTS_ROOTS) {
+  for (const [root, waypoints] of WAYPOINTS_ROOTS) {
     if (container.contains(root)) return waypoints;
   }
   return null;
@@ -152,7 +145,7 @@ function focusKeyOf(element: HTMLElement, area: HTMLElement): string | null {
 
 function caretAtEdge(
   field: HTMLInputElement | HTMLTextAreaElement,
-  direction: Search2NavigationDirection,
+  direction: WaypointsDirection,
 ): boolean {
   let start: number | null;
   let end: number | null;
@@ -166,7 +159,7 @@ function caretAtEdge(
   return direction === "left" ? start === 0 : end === field.value.length;
 }
 
-const SEARCH2_WAYPOINT_CHROME = `[${SEARCH2_NAVIGATION_ZONE_ATTRIBUTE}="chrome"]`;
+const WAYPOINTS_CHROME = `[${WAYPOINTS_ZONE_ATTRIBUTE}="chrome"]`;
 
 function firstFocusable(
   area: HTMLElement,
@@ -180,7 +173,7 @@ function firstFocusable(
 }
 
 const inChrome = (element: HTMLElement) =>
-  element.closest(SEARCH2_WAYPOINT_CHROME) !== null;
+  element.closest(WAYPOINTS_CHROME) !== null;
 
 const zoneOf = (element: HTMLElement): WaypointsZone =>
   inChrome(element) ? "chrome" : "content";
@@ -192,31 +185,27 @@ const inZone =
 
 function markedIn(area: HTMLElement): HTMLElement | null {
   const marked = Array.from(
-    area.querySelectorAll<HTMLElement>(
-      `[${SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE}]`,
-    ),
+    area.querySelectorAll<HTMLElement>(`[${WAYPOINTS_ENTRY_ATTRIBUTE}]`),
   ).find(canFocus);
   if (!marked) return null;
   return marked.matches(FOCUSABLE_SELECTOR) ? marked : firstFocusable(marked);
 }
 
-export function useSearch2Waypoints<W extends string = Search2Waypoint>(
+export function useWaypoints<W extends string>(
   root: Readonly<Ref<HTMLElement | null>>,
-  matrix: Readonly<Ref<Search2NavigationMatrix<W>>>,
-  { order, arrive, entered, panels, home }: Search2WaypointsOptions<W>,
-): Search2Waypoints<W> {
-  const reachable = computed(() => search2NavigationOrder(matrix.value, order));
+  matrix: Readonly<Ref<WaypointsMatrix<W>>>,
+  { order, arrive, entered, panels, home }: WaypointsOptions<W>,
+): Waypoints<W> {
+  const reachable = computed(() => waypointsOrder(matrix.value, order));
   const { modality } = useInputModality();
-  const memory = new Map<W, Search2WaypointMemory>();
-  const zoneMemory = new Map<string, Search2WaypointMemory>();
+  const memory = new Map<W, WaypointsMemory>();
+  const zoneMemory = new Map<string, WaypointsMemory>();
   let lastFocused: { waypoint: W; element: HTMLElement } | null = null;
   let cameFrom: W | null = null;
   let pressRung: WaypointsEntryRung | null = null;
-  const listeners = new Set<(event: Search2WaypointEvent<W>) => void>();
+  const listeners = new Set<(event: WaypointsEvent<W>) => void>();
 
-  function observe(
-    listener: (event: Search2WaypointEvent<W>) => void,
-  ): () => void {
+  function observe(listener: (event: WaypointsEvent<W>) => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
   }
@@ -233,7 +222,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
   ): void {
     pressRung = rung;
     entered?.(waypoint, rung, zone);
-    const event: Search2WaypointEvent<W> = {
+    const event: WaypointsEvent<W> = {
       kind: "entered",
       waypoint,
       rung,
@@ -245,7 +234,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
   function elementOf(waypoint: W): HTMLElement | null {
     return (
       root.value?.querySelector<HTMLElement>(
-        `[${SEARCH2_WAYPOINT_ATTRIBUTE}="${waypoint}"]`,
+        `[${WAYPOINTS_ATTRIBUTE}="${waypoint}"]`,
       ) ?? null
     );
   }
@@ -255,8 +244,8 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
       return null;
     }
     const at = element
-      .closest(`[${SEARCH2_WAYPOINT_ATTRIBUTE}]`)
-      ?.getAttribute(SEARCH2_WAYPOINT_ATTRIBUTE);
+      .closest(`[${WAYPOINTS_ATTRIBUTE}]`)
+      ?.getAttribute(WAYPOINTS_ATTRIBUTE);
     return reachable.value.find((waypoint) => waypoint === at) ?? null;
   }
 
@@ -273,17 +262,21 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     announceArrived(waypoint);
   }
 
-  function stepTo(by: Search2WaypointStep): void {
+  function stepTo(by: WaypointsStep): void {
     const list = reachable.value;
     if (list.length === 0) return;
     const at = current();
     const from = at === null ? (by === 1 ? -1 : 0) : list.indexOf(at);
     const next = list[(from + by + list.length) % list.length];
-    if (next) goTo(next);
+    if (next) resume(next);
+  }
+
+  function resume(waypoint: W): void {
+    (peek(waypoint)?.rung === "remembered" ? enter : goTo)(waypoint);
   }
 
   function rememberedIn(
-    remembered: Search2WaypointMemory | undefined,
+    remembered: WaypointsMemory | undefined,
     area: HTMLElement,
   ): HTMLElement | null {
     if (!remembered) return null;
@@ -301,7 +294,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     area: HTMLElement,
     element: HTMLElement,
     rung: WaypointsEntryRung,
-  ): Search2WaypointEntry {
+  ): WaypointsEntry {
     return {
       element,
       rung,
@@ -312,7 +305,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
   function peek(
     waypoint: W,
     { remembered: useMemory = true }: { remembered?: boolean } = {},
-  ): Search2WaypointEntry | null {
+  ): WaypointsEntry | null {
     const area = elementOf(waypoint);
     if (!area || !reachable.value.includes(waypoint)) return null;
     const rungs: Record<WaypointsEntryRung, () => HTMLElement | null> = {
@@ -346,16 +339,13 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     const area = elementOf(waypoint);
     if (!area) return null;
     const remembered = rememberedIn(
-      zoneMemory.get(search2NavigationPath(waypoint, zone)),
+      zoneMemory.get(waypointsPath(waypoint, zone)),
       area,
     );
     return remembered && inZone(zone)(remembered) ? remembered : null;
   }
 
-  function peekZone(
-    waypoint: W,
-    zone: WaypointsZone,
-  ): Search2WaypointEntry | null {
+  function peekZone(waypoint: W, zone: WaypointsZone): WaypointsEntry | null {
     const area = elementOf(waypoint);
     if (!area) return null;
     const marked = markedIn(area);
@@ -375,13 +365,13 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     zone: WaypointsZone,
   ): HTMLElement | null {
     return area.querySelector<HTMLElement>(
-      `[${SEARCH2_NAVIGATION_ZONE_ATTRIBUTE}="${zone}"]`,
+      `[${WAYPOINTS_ZONE_ATTRIBUTE}="${zone}"]`,
     );
   }
 
-  function zonesOf(waypoint: W): Search2NavigationMatrix<WaypointsZone> {
+  function zonesOf(waypoint: W): WaypointsMatrix<WaypointsZone> {
     const area = elementOf(waypoint);
-    return search2NavigationZoneMatrix(
+    return waypointsZoneMatrix(
       area !== null && zoneElement(area, "chrome") !== null,
     );
   }
@@ -397,15 +387,13 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
   function pathOf(element: Element | null): string | null {
     const at = waypointOf(element);
     if (at === null || !(element instanceof HTMLElement)) return null;
-    return element === elementOf(at)
-      ? at
-      : search2NavigationPath(at, zoneOf(element));
+    return element === elementOf(at) ? at : waypointsPath(at, zoneOf(element));
   }
 
   function alignedNeighbor(
     from: HTMLElement,
     at: W,
-    direction: Search2NavigationDirection,
+    direction: WaypointsDirection,
   ): W | null {
     const across = direction === "left" || direction === "right";
     const box = from.getBoundingClientRect();
@@ -420,7 +408,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
         : [area.left, area.right];
       return Math.max(0, low - centre, centre - high);
     };
-    const neighbors = search2NavigationNeighbors(matrix.value, at, direction);
+    const neighbors = waypointsNeighbors(matrix.value, at, direction);
     let best: W | null = null;
     for (const waypoint of neighbors) {
       if (best === null || distance(waypoint) < distance(best)) best = waypoint;
@@ -460,36 +448,31 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     active: HTMLElement,
     at: W,
     area: HTMLElement,
-    direction: Search2NavigationDirection,
+    direction: WaypointsDirection,
   ): void {
     if (active !== area) {
       const zone = zoneOf(active);
       const scope = zoneElement(area, zone) ?? area;
       if (moveFocus(active, direction, scope, { diagonals: false })) return;
-      const nextZone = search2NavigationNeighbor(zonesOf(at), zone, direction);
+      const nextZone = waypointsNeighbor(zonesOf(at), zone, direction);
       if (nextZone && enterZone(at, nextZone)) return;
     }
     const next =
       active === area
-        ? search2NavigationNeighbor(matrix.value, at, direction, cameFrom)
+        ? waypointsNeighbor(matrix.value, at, direction, cameFrom)
         : alignedNeighbor(active, at, direction);
     if (next) enter(next);
     else if (active === area) enter(at);
   }
 
-  function jumpTo(direction: Search2NavigationDirection): void {
+  function jumpTo(direction: WaypointsDirection): void {
     const at = current();
     if (at === null) {
       stepTo(1);
       return;
     }
-    const next = search2NavigationNeighbor(
-      matrix.value,
-      at,
-      direction,
-      cameFrom,
-    );
-    if (next) (peek(next)?.rung === "remembered" ? enter : goTo)(next);
+    const next = waypointsNeighbor(matrix.value, at, direction, cameFrom);
+    if (next) resume(next);
   }
 
   async function transition(
@@ -511,16 +494,16 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     });
   }
 
-  function step(by: Search2WaypointStep): void {
+  function step(by: WaypointsStep): void {
     void transition({ kind: "step", by }, () => stepTo(by));
   }
 
-  function jump(direction: Search2NavigationDirection): void {
+  function jump(direction: WaypointsDirection): void {
     void transition({ kind: "jump", direction }, () => jumpTo(direction));
   }
 
   useEventListener(document, "keydown", (event: KeyboardEvent) => {
-    if (event.key !== SEARCH2_WAYPOINT_KEY || event.defaultPrevented) return;
+    if (event.key !== WAYPOINTS_KEY || event.defaultPrevented) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     step(event.shiftKey ? -1 : 1);
@@ -541,7 +524,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
     if (area && target !== area) {
       const remembered = { element: target, key: focusKeyOf(target, area) };
       memory.set(at, remembered);
-      zoneMemory.set(search2NavigationPath(at, zoneOf(target)), remembered);
+      zoneMemory.set(waypointsPath(at, zoneOf(target)), remembered);
     }
   });
 
@@ -600,7 +583,7 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
   watch(modality, landPadFocus);
   onMounted(() => requestAnimationFrame(landPadFocus));
 
-  const waypoints: Search2Waypoints<W> = {
+  const waypoints: Waypoints<W> = {
     matrix,
     zonesOf,
     observe,
@@ -621,13 +604,13 @@ export function useSearch2Waypoints<W extends string = Search2Waypoint>(
   watch(
     root,
     (element, previous) => {
-      if (previous) SEARCH2_WAYPOINTS_ROOTS.delete(previous);
-      if (element) SEARCH2_WAYPOINTS_ROOTS.set(element, waypoints);
+      if (previous) WAYPOINTS_ROOTS.delete(previous);
+      if (element) WAYPOINTS_ROOTS.set(element, waypoints);
     },
     { immediate: true, flush: "sync" },
   );
   onScopeDispose(() => {
-    if (root.value) SEARCH2_WAYPOINTS_ROOTS.delete(root.value);
+    if (root.value) WAYPOINTS_ROOTS.delete(root.value);
   });
 
   return waypoints;

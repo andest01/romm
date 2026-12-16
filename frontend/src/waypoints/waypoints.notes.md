@@ -25,6 +25,11 @@ waypoints/
 ├─ waypoints.tutorial.notes.md   the teaching plan: anatomy, chapters, levels, glossary, poster
 ├─ waypoints.events.ts           the typed transition event (built, see "Built" below)
 ├─ waypoints.events.test.ts      type tests and emit/wall tests
+├─ waypoints.entry.ts            zones, the entry ladder, the entry mark attribute
+├─ waypoints.matrix.ts           matrix type, neighbors, order, zone matrix, path, header, area attributes
+├─ waypoints.matrix.test.ts      the matrix rules on a made-up room
+├─ waypoints.engine.ts           useWaypoints: memory, the ladder, arrows, F6, the right stick, panels
+├─ waypoints.back.ts             useWaypointsBack: runs a page's back table on Escape
 ├─ waypoints.feel.ts             shake + rumble on a wall, from the event
 └─ tutorial/
    ├─ tutorial.maps.ts           the maps: Classic, Pinwheel, Needle, Empty room, strange levels
@@ -37,21 +42,27 @@ waypoints/
 
 Search2 keeps `Search2.layout.hud.stories.ts`: its own Playground with this HUD beside it. Search2 uses waypoints; waypoints never imports a Search2 layout.
 
-## What still lives in Search2, and moves next
+## What a page brings
 
-| File                    | Generic half (moves here)                                                  | Search2 half (stays)                           |
-| ----------------------- | -------------------------------------------------------------------------- | ---------------------------------------------- |
-| `Search2.waypoints.ts`  | the whole engine: matrix, zones, entry ladder, memory, registry, `observe` | nothing                                        |
-| `Search2.navigation.ts` | matrix type, neighbor, zones, path, header, entry ladder, attributes       | the three Search2 matrices, the back table     |
-| `Search2.back.ts`       | running a back table and claiming Escape                                   | Search2's steps (close panel, to query, clear) |
+Waypoints imports nothing from Search2. The only arrow left points the right way: a type test proves Search2's back steps merge into `WaypointsBackStep`.
 
-Until then the tutorial imports from `@/views/Gallery/Search2/`. That arrow points the wrong way and is the first thing to fix.
+| Search2 file                    | What it gives the system                                              |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `Search2.layout.ts`             | its waypoint names and their F6 order (`SEARCH2_WAYPOINTS`)           |
+| `Search2.navigation.ts`         | its six matrices, the CSS area names, the back table and its places   |
+| `Search2.layout.vue`            | `useWaypoints<Search2Waypoint>(root, matrix, …)` plus the area markup |
+| `Search2.back.ts`               | its steps (close panel, to query, clear) on `useWaypointsBack`        |
+| `Search2.waypoints.register.ts` | `search2: Search2NavigationBackStep` merged into `WaypointsBackSteps` |
+
+A second page needs the same five things and nothing else.
 
 ## Walls: the feel
 
 > "fwiw i like the "shake" when it can't do it and i like the haptic feedback you give when you can't do it."
 
-The shake nudges the frame toward the pressed direction (skipped under reduced motion). The rumble is a 60 ms `dual-rumble`, strong 0.4, weak 0.2. Both live only in the lab story (`Search2.layout.navigation.stories.ts`, `wall()` and `rumble()`). The tutorial only logs "Up: wall", and only by noticing focus did not move.
+The shake nudges the frame toward the pressed direction (skipped under reduced motion). The rumble is a 60 ms `dual-rumble`, strong 0.4, weak 0.2. Both live in `waypoints.feel.ts` and fire from the transition event, in the real layout, the tutorial and the lab.
+
+> "walls have excellent feedback now, so leave the walls as walls. they tell the user "no" and users are satisfied."
 
 ## Three ways to tell the page what happened
 
@@ -77,7 +88,7 @@ A press climbs the DOM. Each handler claims it with `preventDefault()` only if i
 ```
 
 - This is RomM's existing rule. `Search2.back.ts` already works this way for Escape.
-- The engine breaks it today: `Search2.waypoints.ts` claims the arrow before it knows it will move.
+- The engine breaks it on purpose: `waypoints.engine.ts` claims the arrow before it knows it will move, so a wall stays a wall.
 - Leaving a wall unclaimed lets `useSpatialNav` carry focus on (Up from the search box could reach AppNav). Each edge becomes a choice: fall through, or a deliberate wall.
 - It carries no data. "Unclaimed" is all a listener learns.
 
@@ -199,19 +210,21 @@ One event, `waypoints:transition`, in [waypoints.events.ts](waypoints.events.ts)
 
 - **The state** is `WaypointsFocus { path, element }`. The path alone is not enough: Share → Rate stays in `info.content`, so a wall is `from.element === to.element` (`waypointsIsWall`).
 - **Inputs** are a discriminated union: `arrow`, `jump`, `step`, `back`. The HUD names them with a `switch` that has no default, so a new kind fails to compile until the HUD can name it.
-- **Back steps** come from a registry: `WaypointsBackSteps` holds `waypoints: "stay"`, and Search2 adds `search2: Search2NavigationBackStep` by declaration merging in `Search2.navigation.ts`. `WaypointsBackStep` is the union of every owner's steps. Waypoints never imports Search2's step list, and a type test proves the merge (`expectTypeOf<WaypointsBackStep>().toEqualTypeOf<Search2NavigationBackStep>()`).
+- **Back steps** come from a registry: `WaypointsBackSteps` holds `waypoints: "stay"`, and Search2 adds `search2: Search2NavigationBackStep` by declaration merging in `Search2.waypoints.register.ts`. `WaypointsBackStep` is the union of every owner's steps. Waypoints never imports Search2's step list, and a type test proves the merge (`expectTypeOf<WaypointsBackStep>().toEqualTypeOf<Search2NavigationBackStep>()`).
 - **The engine** wraps arrows, F6 and the right stick. `Search2.back.ts` wraps each back step with `waypoints.transition(...)`. "leave" fires nothing: the page leaves.
 - **The feel** (`waypoints.feel.ts`) is one home for the nudge and the rumble. Search2.layout.vue, the tutorial stage and the lab story all use it.
-- **Walls stay deliberate**: the engine still claims every arrow it handles. Falling through to AppNav is still open (decision 2).
+- **Walls stay deliberate**: the engine claims every arrow it handles, and nothing falls through to AppNav (decision 2).
+- **Jumps resume**: F6 and the right stick land on the area's remembered control when it has one, and on the area itself when it does not. One function, `resume`, serves both.
 
-Still here and not yet replaced: `observe` and the `search2WaypointsIn` registry. The HUD no longer uses `observe` for its log; the matrix and marks still read the engine through the registry.
+Still here and not yet replaced: `observe` and the `waypointsIn` registry. The HUD no longer uses `observe` for its log; the matrix and marks still read the engine through the registry.
 
 ## Open decisions
 
 1. ~~One `waypoints:transition` event, or three?~~ One, built.
-2. Which edges fall through to the rest of the app (AppNav) and which are deliberate walls?
+2. ~~Which edges fall through to the rest of the app (AppNav) and which are deliberate walls?~~ Walls stay walls.
 3. `chrome` or `header` for the zone name?
-4. F6 focuses the area container and skips the entry ladder. Keep or route it through the ladder?
-5. Production panel bodies are not marked `data-search2-zone="content"`, so HardwarePad lands on Close from Nintendo 64.
+4. ~~F6 focuses the area container and skips the entry ladder.~~ F6 resumes like the right stick: the remembered control, else the area.
+5. ~~Production panel bodies are not marked as content.~~ Marked; HardwarePad passes.
 6. Climbing (B up a level) and descending (A on an area container): the next rungs of the back table.
-7. Order of the breakout: move the engine first, or land the transition event in Search2 first and move after?
+7. ~~Order of the breakout.~~ Done: event first, then the engine, matrix, attributes and back runner.
+8. Prove it on a second, small page with one matrix and no panels.

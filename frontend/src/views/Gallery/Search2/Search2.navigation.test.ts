@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  waypointsNeighbor,
+  waypointsNeighbors,
+  waypointsOrder,
+} from "@/waypoints/waypoints.matrix";
 import { SEARCH2_WAYPOINTS } from "./Search2.layout";
 import layoutSource from "./Search2.layout.vue?raw";
 import {
@@ -13,13 +18,7 @@ import {
   search2NavigationBackPlace,
   search2NavigationBackStep,
   search2NavigationGridAreas,
-  search2NavigationHeader,
   search2NavigationMatrixFor,
-  search2NavigationNeighbor,
-  search2NavigationNeighbors,
-  search2NavigationOrder,
-  search2NavigationPath,
-  search2NavigationZoneMatrix,
   type Search2NavigationBackState,
 } from "./Search2.navigation";
 
@@ -57,10 +56,7 @@ describe("Search2.navigation matrices", () => {
       SEARCH2_NAVIGATION_MATRIX_DETAILS_DOCKED,
       SEARCH2_NAVIGATION_MATRIX_DETAILS_COVERED,
     ]) {
-      for (const waypoint of search2NavigationOrder(
-        matrix,
-        SEARCH2_WAYPOINTS,
-      )) {
+      for (const waypoint of waypointsOrder(matrix, SEARCH2_WAYPOINTS)) {
         expect(layoutSource).toContain(
           `grid-area: ${SEARCH2_NAVIGATION_AREA_NAMES[waypoint]};`,
         );
@@ -70,25 +66,16 @@ describe("Search2.navigation matrices", () => {
 
   it("puts details last, so F6 still runs query, filters, games, details", () => {
     expect(
-      search2NavigationOrder(
-        SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED,
-        SEARCH2_WAYPOINTS,
-      ),
+      waypointsOrder(SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED, SEARCH2_WAYPOINTS),
     ).toEqual(["query", "advancedSearch", "games", "details"]);
   });
 
   it("orders waypoints by the waypoint list, not by where they sit", () => {
     expect(
-      search2NavigationOrder(
-        SEARCH2_NAVIGATION_MATRIX_DOCKED,
-        SEARCH2_WAYPOINTS,
-      ),
+      waypointsOrder(SEARCH2_NAVIGATION_MATRIX_DOCKED, SEARCH2_WAYPOINTS),
     ).toEqual(["query", "advancedSearch", "games"]);
     expect(
-      search2NavigationOrder(
-        SEARCH2_NAVIGATION_MATRIX_COVERED,
-        SEARCH2_WAYPOINTS,
-      ),
+      waypointsOrder(SEARCH2_NAVIGATION_MATRIX_COVERED, SEARCH2_WAYPOINTS),
     ).toEqual(["query", "advancedSearch"]);
   });
 });
@@ -97,87 +84,60 @@ describe("Search2.navigation neighbors", () => {
   const docked = SEARCH2_NAVIGATION_MATRIX_DOCKED;
 
   it("declares every docked neighbor and wall", () => {
-    expect(search2NavigationNeighbors(docked, "query", "up")).toEqual([]);
-    expect(search2NavigationNeighbors(docked, "query", "down")).toEqual([
+    expect(waypointsNeighbors(docked, "query", "up")).toEqual([]);
+    expect(waypointsNeighbors(docked, "query", "down")).toEqual(["games"]);
+    expect(waypointsNeighbors(docked, "query", "left")).toEqual([
+      "advancedSearch",
+    ]);
+    expect(waypointsNeighbors(docked, "query", "right")).toEqual([]);
+    expect(waypointsNeighbors(docked, "advancedSearch", "up")).toEqual([]);
+    expect(waypointsNeighbors(docked, "advancedSearch", "right")).toEqual([
+      "query",
       "games",
     ]);
-    expect(search2NavigationNeighbors(docked, "query", "left")).toEqual([
+    expect(waypointsNeighbors(docked, "advancedSearch", "left")).toEqual([]);
+    expect(waypointsNeighbors(docked, "advancedSearch", "down")).toEqual([]);
+    expect(waypointsNeighbors(docked, "games", "left")).toEqual([
       "advancedSearch",
     ]);
-    expect(search2NavigationNeighbors(docked, "query", "right")).toEqual([]);
-    expect(search2NavigationNeighbors(docked, "advancedSearch", "up")).toEqual(
-      [],
-    );
-    expect(
-      search2NavigationNeighbors(docked, "advancedSearch", "right"),
-    ).toEqual(["query", "games"]);
-    expect(
-      search2NavigationNeighbors(docked, "advancedSearch", "left"),
-    ).toEqual([]);
-    expect(
-      search2NavigationNeighbors(docked, "advancedSearch", "down"),
-    ).toEqual([]);
-    expect(search2NavigationNeighbors(docked, "games", "left")).toEqual([
-      "advancedSearch",
-    ]);
-    expect(search2NavigationNeighbors(docked, "games", "up")).toEqual([
-      "query",
-    ]);
-    expect(search2NavigationNeighbors(docked, "games", "right")).toEqual([]);
-    expect(search2NavigationNeighbors(docked, "games", "down")).toEqual([]);
+    expect(waypointsNeighbors(docked, "games", "up")).toEqual(["query"]);
+    expect(waypointsNeighbors(docked, "games", "right")).toEqual([]);
+    expect(waypointsNeighbors(docked, "games", "down")).toEqual([]);
   });
 
   it("mirrors the filters with details when both are docked", () => {
     const both = SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED;
-    expect(search2NavigationNeighbors(both, "details", "left")).toEqual([
+    expect(waypointsNeighbors(both, "details", "left")).toEqual([
       "query",
       "games",
     ]);
-    expect(search2NavigationNeighbors(both, "details", "up")).toEqual([]);
-    expect(search2NavigationNeighbors(both, "query", "right")).toEqual([
-      "details",
-    ]);
-    expect(search2NavigationNeighbors(both, "games", "right")).toEqual([
-      "details",
-    ]);
+    expect(waypointsNeighbors(both, "details", "up")).toEqual([]);
+    expect(waypointsNeighbors(both, "query", "right")).toEqual(["details"]);
+    expect(waypointsNeighbors(both, "games", "right")).toEqual(["details"]);
   });
 
   it("returns to the area it came from when that is a neighbor", () => {
-    expect(search2NavigationNeighbor(docked, "advancedSearch", "right")).toBe(
+    expect(waypointsNeighbor(docked, "advancedSearch", "right")).toBe("query");
+    expect(waypointsNeighbor(docked, "advancedSearch", "right", "games")).toBe(
+      "games",
+    );
+    expect(waypointsNeighbor(docked, "games", "up", "advancedSearch")).toBe(
       "query",
     );
-    expect(
-      search2NavigationNeighbor(docked, "advancedSearch", "right", "games"),
-    ).toBe("games");
-    expect(
-      search2NavigationNeighbor(docked, "games", "up", "advancedSearch"),
-    ).toBe("query");
   });
 
   it("walls off what the hidden and covered matrices leave out", () => {
     expect(
-      search2NavigationNeighbor(
-        SEARCH2_NAVIGATION_MATRIX_HIDDEN,
-        "games",
-        "left",
-      ),
+      waypointsNeighbor(SEARCH2_NAVIGATION_MATRIX_HIDDEN, "games", "left"),
     ).toBeNull();
     expect(
-      search2NavigationNeighbor(
-        SEARCH2_NAVIGATION_MATRIX_HIDDEN,
-        "query",
-        "down",
-      ),
+      waypointsNeighbor(SEARCH2_NAVIGATION_MATRIX_HIDDEN, "query", "down"),
     ).toBe("games");
     expect(
-      search2NavigationNeighbor(
-        SEARCH2_NAVIGATION_MATRIX_COVERED,
-        "query",
-        "down",
-      ),
+      waypointsNeighbor(SEARCH2_NAVIGATION_MATRIX_COVERED, "query", "down"),
     ).toBe("advancedSearch");
     expect(
-      search2NavigationNeighbor(
+      waypointsNeighbor(
         SEARCH2_NAVIGATION_MATRIX_COVERED,
         "advancedSearch",
         "right",
@@ -272,34 +232,5 @@ describe("Search2.navigation back table", () => {
       if (goesTo === "leftPage" || goesTo === "whereItWas") continue;
       expect(search2NavigationBackPlace(afterMove(state))).toBe(goesTo);
     }
-  });
-});
-
-describe("Search2.navigation zones", () => {
-  it("stacks the header over the content", () => {
-    const zones = search2NavigationZoneMatrix(true);
-    expect(search2NavigationNeighbor(zones, "content", "up")).toBe("chrome");
-    expect(search2NavigationNeighbor(zones, "chrome", "down")).toBe("content");
-    expect(search2NavigationNeighbor(zones, "chrome", "up")).toBeNull();
-    expect(search2NavigationNeighbor(zones, "content", "right")).toBeNull();
-  });
-
-  it("has only content when an area has no header", () => {
-    expect(search2NavigationZoneMatrix(false)).toEqual([["content"]]);
-  });
-
-  it("names a zone by its path", () => {
-    expect(search2NavigationPath("info", "chrome")).toBe("info.chrome");
-    expect(search2NavigationPath("info")).toBe("info");
-  });
-});
-
-describe("Search2.navigation header", () => {
-  it("is a named group in the chrome zone", () => {
-    expect(search2NavigationHeader("Filters header")).toEqual({
-      role: "group",
-      "aria-label": "Filters header",
-      "data-search2-zone": "chrome",
-    });
   });
 });

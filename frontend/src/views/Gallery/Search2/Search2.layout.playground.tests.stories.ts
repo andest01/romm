@@ -319,11 +319,7 @@ export const HardwarePad: Story = {
         );
         await pad.press(PAD_BUTTON["dpad-right"]);
         await waitFor(() =>
-          expect(canvas.getByRole("search")).toContainElement(
-            document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null,
-          ),
+          expect(games.contains(document.activeElement)).toBe(true),
         );
         await pad.press(PAD_BUTTON.lt);
         await pad.press(PAD_BUTTON.lt);

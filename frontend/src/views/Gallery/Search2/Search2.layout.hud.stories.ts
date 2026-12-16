@@ -1,12 +1,9 @@
 import type { StoryObj } from "@storybook/vue3-vite";
 import { onMounted, shallowRef, useTemplateRef } from "vue";
 import * as Playground from "@/views/Gallery/Search2/Search2.layout.playground.stories";
-import {
-  search2WaypointsIn,
-  type Search2Waypoints,
-} from "@/views/Gallery/Search2/Search2.waypoints";
 import { WaypointsTutorialHud } from "@/waypoints/tutorial/tutorial.hud";
 import { WAYPOINTS_TUTORIAL_STYLES } from "@/waypoints/tutorial/tutorial.stage";
+import { waypointsIn, type Waypoints } from "@/waypoints/waypoints.engine";
 
 const meta: typeof Playground.default = {
   ...Playground.default,
@@ -16,7 +13,7 @@ const meta: typeof Playground.default = {
     docs: {
       description: {
         component:
-          "The Search2.layout Playground, unchanged, with the tutorial's HUD beside it. The HUD finds the layout's engine from the page and reads only what the engine reports, so the same debugger works on any layout built on useSearch2Waypoints.",
+          "The Search2.layout Playground, unchanged, with the tutorial's HUD beside it. The HUD finds the layout's engine from the page and reads only what the engine reports, so the same debugger works on any layout built on useWaypoints.",
       },
     },
   },
@@ -28,9 +25,9 @@ const meta: typeof Playground.default = {
       components: { Playground: playground, WaypointsTutorialHud },
       setup() {
         const host = useTemplateRef<HTMLElement>("host");
-        const waypoints = shallowRef<Search2Waypoints<string> | null>(null);
+        const waypoints = shallowRef<Waypoints<string> | null>(null);
         onMounted(() => {
-          waypoints.value = search2WaypointsIn(host.value);
+          waypoints.value = waypointsIn(host.value);
         });
         return { waypoints, styles: WAYPOINTS_TUTORIAL_STYLES };
       },

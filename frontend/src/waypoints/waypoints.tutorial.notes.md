@@ -11,12 +11,12 @@ A plan for teaching the Search2 navigation system to people, and for selling it 
 
 ## The split between HTML, CSS and JavaScript
 
-| Lives in                    | What                                                                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| HTML                        | zones (`data-search2-zone="chrome"`), entry marks (`data-search2-entry`), focus keys (`data-focus-key`), landmarks and labels |
-| CSS                         | the grid, generated from the matrix; frames, dimming and rings gated on `data-input`                                          |
-| Data (TypeScript constants) | the matrix, the entry ladder, the back table                                                                                  |
-| JavaScript                  | reads the data and moves focus; nothing else                                                                                  |
+| Lives in                    | What                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| HTML                        | zones (`data-waypoint-zone="chrome"`), entry marks (`data-waypoint-entry`), focus keys (`data-focus-key`), landmarks and labels |
+| CSS                         | the grid, generated from the matrix; frames, dimming and rings gated on `data-input`                                            |
+| Data (TypeScript constants) | the matrix, the entry ladder, the back table                                                                                    |
+| JavaScript                  | reads the data and moves focus; nothing else                                                                                    |
 
 An "inspect" toggle in the tutorial overlays each element's `data-*` attributes on the stage, so people see the structure is in the markup.
 
@@ -105,13 +105,13 @@ One line per term. Where the code uses two words for one idea, the glossary pick
 | Wall            | A direction with no neighbor. A press there bumps instead of moving.                                          |
 | Crossing        | Leaving one area for its neighbor at the area's edge.                                                         |
 | Two levels      | Moving inside an area first, and crossing only when there's nothing further that way.                         |
-| Jump            | Moving straight to an area: F6, the right stick, LT and RT.                                                   |
+| Jump            | Moving straight to an area: F6, the right stick, LT and RT. Lands on the control you left there, or the area. |
 | Memory          | The control each area last held, found again when you return.                                                 |
 | Focus key       | A `data-focus-key` value that finds a remembered control after a re-render.                                   |
-| Zone            | A part of an area with a role: chrome or content. Set in HTML with `data-search2-zone`.                       |
+| Zone            | A part of an area with a role: chrome or content. Set in HTML with `data-waypoint-zone`.                      |
 | Chrome          | An area's own controls, such as a panel's header and its Close button.                                        |
 | Content         | What the area holds: the part the area exists for.                                                            |
-| Entry mark      | `data-search2-entry`: the control a part wants focused first.                                                 |
+| Entry mark      | `data-waypoint-entry`: the control a part wants focused first.                                                |
 | Entry ladder    | The order used to pick a control when entering an area: remembered, marked, content, chrome, the area itself. |
 | Rung            | One step of a ladder.                                                                                         |
 | Recovery        | Putting focus back in an area when the focused control vanishes or is disabled.                               |

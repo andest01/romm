@@ -1,11 +1,7 @@
-import type { SpatialDirection } from "@/utils/spatialNav";
-import type { WaypointsZone } from "@/waypoints/waypoints.entry";
+import type { WaypointsMatrix } from "@/waypoints/waypoints.matrix";
 import type { Search2LayoutCover, Search2Waypoint } from "./Search2.layout";
 
-export type Search2NavigationDirection = SpatialDirection;
-
-export type Search2NavigationMatrix<W extends string = Search2Waypoint> =
-  readonly (readonly W[])[];
+export type Search2NavigationMatrix = WaypointsMatrix<Search2Waypoint>;
 
 export const SEARCH2_NAVIGATION_MATRIX_DOCKED = [
   ["advancedSearch", "query"],
@@ -50,16 +46,6 @@ export const SEARCH2_NAVIGATION_AREA_NAMES = {
   details: "details",
 } as const satisfies Record<Search2Waypoint, string>;
 
-const SEARCH2_NAVIGATION_STEPS = {
-  up: [-1, 0],
-  down: [1, 0],
-  left: [0, -1],
-  right: [0, 1],
-} as const satisfies Record<
-  Search2NavigationDirection,
-  readonly [number, number]
->;
-
 export function search2NavigationMatrixFor({
   cover,
   advancedSearchShown,
@@ -84,88 +70,6 @@ export function search2NavigationGridAreas(
     )
     .join(" ");
 }
-
-export function search2NavigationOrder<W extends string>(
-  matrix: Search2NavigationMatrix<W>,
-  order: readonly W[],
-): W[] {
-  const present = new Set(matrix.flat());
-  return order.filter((waypoint) => present.has(waypoint));
-}
-
-export function search2NavigationNeighbors<W extends string>(
-  matrix: Search2NavigationMatrix<W>,
-  from: W,
-  direction: Search2NavigationDirection,
-): W[] {
-  const [rowStep, columnStep] = SEARCH2_NAVIGATION_STEPS[direction];
-  const found: W[] = [];
-  matrix.forEach((row, rowIndex) =>
-    row.forEach((waypoint, columnIndex) => {
-      if (waypoint !== from) return;
-      let r = rowIndex + rowStep;
-      let c = columnIndex + columnStep;
-      while (matrix[r]?.[c] === from) {
-        r += rowStep;
-        c += columnStep;
-      }
-      const next = matrix[r]?.[c];
-      if (next && !found.includes(next)) found.push(next);
-    }),
-  );
-  return found;
-}
-
-export function search2NavigationNeighbor<W extends string>(
-  matrix: Search2NavigationMatrix<W>,
-  from: W,
-  direction: Search2NavigationDirection,
-  cameFrom: W | null = null,
-): W | null {
-  const neighbors = search2NavigationNeighbors(matrix, from, direction);
-  if (cameFrom && neighbors.includes(cameFrom)) return cameFrom;
-  return neighbors[0] ?? null;
-}
-
-export const SEARCH2_NAVIGATION_ZONE_ATTRIBUTE = "data-search2-zone";
-
-export const SEARCH2_NAVIGATION_ZONE_MATRIX = [
-  ["chrome"],
-  ["content"],
-] as const satisfies Search2NavigationMatrix<WaypointsZone>;
-
-export function search2NavigationZoneMatrix(
-  hasChrome: boolean,
-): Search2NavigationMatrix<WaypointsZone> {
-  return SEARCH2_NAVIGATION_ZONE_MATRIX.filter(
-    ([zone]) => hasChrome || zone !== "chrome",
-  );
-}
-
-export function search2NavigationPath(
-  waypoint: string,
-  zone?: WaypointsZone,
-): string {
-  return zone ? `${waypoint}.${zone}` : waypoint;
-}
-
-export interface Search2NavigationHeader {
-  role: "group";
-  "aria-label": string;
-  [SEARCH2_NAVIGATION_ZONE_ATTRIBUTE]: Extract<WaypointsZone, "chrome">;
-}
-
-export function search2NavigationHeader(
-  label: string,
-): Search2NavigationHeader {
-  return {
-    role: "group",
-    "aria-label": label,
-    [SEARCH2_NAVIGATION_ZONE_ATTRIBUTE]: "chrome",
-  };
-}
-
-export const SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE = "data-search2-entry";
 
 export type Search2NavigationLastStep = "leave" | "stay";
 

@@ -15,13 +15,16 @@ import {
 } from "@/views/Gallery/Search2/Search2.layout";
 import { search2NavigationMatrixFor } from "@/views/Gallery/Search2/Search2.navigation";
 import { useSearch2Panels } from "@/views/Gallery/Search2/Search2.panels";
-import {
-  SEARCH2_WAYPOINT_ATTRIBUTE,
-  SEARCH2_WAYPOINT_KEYSHORTCUTS,
-  useSearch2Waypoints,
-} from "@/views/Gallery/Search2/Search2.waypoints";
 import { SEARCH2_DETAILS_VIEWS } from "@/views/Gallery/Search2/details/details";
+import {
+  WAYPOINTS_KEYSHORTCUTS,
+  useWaypoints,
+} from "@/waypoints/waypoints.engine";
 import { useWaypointsFeel } from "@/waypoints/waypoints.feel";
+import {
+  WAYPOINTS_ATTRIBUTE,
+  WAYPOINTS_ZONE_ATTRIBUTE,
+} from "@/waypoints/waypoints.matrix";
 
 defineOptions({ inheritAttrs: false });
 
@@ -68,7 +71,7 @@ const matrix = computed(() =>
 const closeAdvancedSearch = () => emit("closeAdvancedSearch");
 const closeDetails = () => emit("closeDetails");
 
-const waypoints = useSearch2Waypoints(root, matrix, {
+const waypoints = useWaypoints<Search2Waypoint>(root, matrix, {
   order: SEARCH2_WAYPOINTS,
   arrive: (waypoint) => emit("waypoint", waypoint),
   panels: { advancedSearch: advancedSearchRevealed, details: detailsRevealed },
@@ -98,9 +101,9 @@ useSearch2Panels(root, waypoints, {
 
 function waypointAttrs(waypoint: Search2Waypoint) {
   return {
-    [SEARCH2_WAYPOINT_ATTRIBUTE]: waypoint,
+    [WAYPOINTS_ATTRIBUTE]: waypoint,
     tabindex: -1,
-    "aria-keyshortcuts": SEARCH2_WAYPOINT_KEYSHORTCUTS,
+    "aria-keyshortcuts": WAYPOINTS_KEYSHORTCUTS,
   };
 }
 </script>
@@ -134,7 +137,10 @@ function waypointAttrs(waypoint: Search2Waypoint) {
       class="search2-layout__waypoint search2-layout__advanced-search"
       :aria-label="t('gallery.advanced-search')"
     >
-      <header class="search2-layout__panel-header" data-search2-zone="chrome">
+      <header
+        class="search2-layout__panel-header"
+        :[WAYPOINTS_ZONE_ATTRIBUTE]="'chrome'"
+      >
         <RButton
           icon="mdi-close"
           variant="text"
@@ -142,7 +148,10 @@ function waypointAttrs(waypoint: Search2Waypoint) {
           @click="closeAdvancedSearch"
         />
       </header>
-      <div class="search2-layout__panel-body">
+      <div
+        class="search2-layout__panel-body"
+        :[WAYPOINTS_ZONE_ATTRIBUTE]="'content'"
+      >
         <component :is="advancedSearch" />
       </div>
     </aside>
@@ -168,7 +177,10 @@ function waypointAttrs(waypoint: Search2Waypoint) {
       class="search2-layout__waypoint search2-layout__details"
       :aria-label="t('common.details')"
     >
-      <header class="search2-layout__panel-header" data-search2-zone="chrome">
+      <header
+        class="search2-layout__panel-header"
+        :[WAYPOINTS_ZONE_ATTRIBUTE]="'chrome'"
+      >
         <RButton
           icon="mdi-close"
           variant="text"
@@ -176,7 +188,10 @@ function waypointAttrs(waypoint: Search2Waypoint) {
           @click="closeDetails"
         />
       </header>
-      <div class="search2-layout__panel-body">
+      <div
+        class="search2-layout__panel-body"
+        :[WAYPOINTS_ZONE_ATTRIBUTE]="'content'"
+      >
         <div
           v-for="view in SEARCH2_DETAILS_VIEWS"
           :key="view"

@@ -1,11 +1,11 @@
 import { useEventListener } from "@vueuse/core";
 import type { Ref } from "vue";
 import type { SpatialDirection } from "@/utils/spatialNav";
-import { SEARCH2_WAYPOINT_ATTRIBUTE } from "@/views/Gallery/Search2/Search2.waypoints";
 import {
   WAYPOINTS_TRANSITION,
   waypointsIsWall,
 } from "@/waypoints/waypoints.events";
+import { WAYPOINTS_ATTRIBUTE } from "@/waypoints/waypoints.matrix";
 
 export const WAYPOINTS_FEEL_NUDGE = {
   up: [0, -4],
@@ -49,9 +49,7 @@ export function useWaypointsFeel(
     const { input, from } = event.detail;
     if (!waypointsIsWall(event.detail)) return;
     waypointsRumble();
-    const area = from.element?.closest<HTMLElement>(
-      `[${SEARCH2_WAYPOINT_ATTRIBUTE}]`,
-    );
+    const area = from.element?.closest<HTMLElement>(`[${WAYPOINTS_ATTRIBUTE}]`);
     if (input.kind === "arrow" && area) waypointsShake(area, input.direction);
   });
 }

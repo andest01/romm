@@ -10,3 +10,5 @@ export const WAYPOINTS_ENTRY_LADDER = [
   "chrome",
   "area",
 ] as const satisfies readonly WaypointsEntryRung[];
+
+export const WAYPOINTS_ENTRY_ATTRIBUTE = "data-waypoint-entry";

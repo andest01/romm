@@ -9,22 +9,15 @@ import {
 } from "vue";
 import type { SpatialDirection } from "@/utils/spatialNav";
 import {
-  SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE,
-  SEARCH2_NAVIGATION_ZONE_ATTRIBUTE,
-  search2NavigationPath,
-} from "@/views/Gallery/Search2/Search2.navigation";
-import type {
-  Search2WaypointEntry,
-  Search2Waypoints,
-} from "@/views/Gallery/Search2/Search2.waypoints";
-import {
   WAYPOINTS_TUTORIAL_KEY,
   WAYPOINTS_TUTORIAL_KEY_ORDER,
   WAYPOINTS_TUTORIAL_STATE_ATTRIBUTE,
   waypointsTutorialRungKey,
   type WaypointsTutorialKey,
 } from "@/waypoints/tutorial/tutorial.key";
+import type { Waypoints, WaypointsEntry } from "@/waypoints/waypoints.engine";
 import {
+  WAYPOINTS_ENTRY_ATTRIBUTE,
   WAYPOINTS_ENTRY_LADDER,
   type WaypointsEntryRung,
   type WaypointsZone,
@@ -35,6 +28,10 @@ import {
   type WaypointsInput,
   type WaypointsTransition,
 } from "@/waypoints/waypoints.events";
+import {
+  WAYPOINTS_ZONE_ATTRIBUTE,
+  waypointsPath,
+} from "@/waypoints/waypoints.matrix";
 
 const WAYPOINTS_TUTORIAL_HUD_DIRECTIONS = {
   up: "Up",
@@ -104,7 +101,7 @@ export const WaypointsTutorialHud = defineComponent({
   name: "WaypointsTutorialHud",
   props: {
     waypoints: {
-      type: Object as PropType<Search2Waypoints<string> | null>,
+      type: Object as PropType<Waypoints<string> | null>,
       default: null,
     },
     gridAreas: { type: String, default: "" },
@@ -164,10 +161,10 @@ export const WaypointsTutorialHud = defineComponent({
       );
     };
 
-    const describe = (area: string, entry: Search2WaypointEntry | null) =>
+    const describe = (area: string, entry: WaypointsEntry | null) =>
       entry && {
         lands: nameOf(entry.element, area),
-        path: search2NavigationPath(area, entry.zone ?? undefined),
+        path: waypointsPath(area, entry.zone ?? undefined),
         rung: entry.rung,
         key: waypointsTutorialRungKey(entry.rung),
       };
@@ -198,7 +195,7 @@ export const WaypointsTutorialHud = defineComponent({
         .zonesOf(area)
         .flat()
         .map((zone) => ({
-          path: search2NavigationPath(area, zone),
+          path: waypointsPath(area, zone),
           rank: WAYPOINTS_TUTORIAL_HUD_ZONE_PREFERENCE.indexOf(zone) + 1,
           entry: describe(area, waypoints.peekZone(area, zone)),
           remembers: nameOf(waypoints.rememberedInZone(area, zone), area),
@@ -244,10 +241,10 @@ export const WaypointsTutorialHud = defineComponent({
         for (const zone of waypoints.zonesOf(here.value).flat()) {
           add(
             area?.querySelector<HTMLElement>(
-              `[${SEARCH2_NAVIGATION_ZONE_ATTRIBUTE}="${zone}"]`,
+              `[${WAYPOINTS_ZONE_ATTRIBUTE}="${zone}"]`,
             ) ?? null,
             "zone",
-            search2NavigationPath(here.value, zone),
+            waypointsPath(here.value, zone),
           );
         }
       }
@@ -255,9 +252,8 @@ export const WaypointsTutorialHud = defineComponent({
         add(
           waypoints
             .elementOf(area)
-            ?.querySelector<HTMLElement>(
-              `[${SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE}]`,
-            ) ?? null,
+            ?.querySelector<HTMLElement>(`[${WAYPOINTS_ENTRY_ATTRIBUTE}]`) ??
+            null,
           "marked",
           `entry mark · ${area}`,
         );
@@ -265,7 +261,7 @@ export const WaypointsTutorialHud = defineComponent({
           add(
             waypoints.rememberedInZone(area, zone),
             "remembered",
-            `remembered · ${search2NavigationPath(area, zone)}`,
+            `remembered · ${waypointsPath(area, zone)}`,
           );
         }
         const entry = waypoints.peek(area);

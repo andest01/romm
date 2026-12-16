@@ -1,10 +1,10 @@
 import { FOCUS_KEY_ATTRIBUTE } from "@/utils/spatialNav";
-import {
-  SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE,
-  SEARCH2_NAVIGATION_ZONE_ATTRIBUTE,
-} from "@/views/Gallery/Search2/Search2.navigation";
-import { SEARCH2_WAYPOINT_ATTRIBUTE } from "@/views/Gallery/Search2/Search2.waypoints";
 import type { WaypointsTutorialKey } from "@/waypoints/tutorial/tutorial.key";
+import { WAYPOINTS_ENTRY_ATTRIBUTE } from "@/waypoints/waypoints.entry";
+import {
+  WAYPOINTS_ATTRIBUTE,
+  WAYPOINTS_ZONE_ATTRIBUTE,
+} from "@/waypoints/waypoints.matrix";
 
 export interface WaypointsTutorialTerm {
   term: string;
@@ -28,13 +28,13 @@ export const WAYPOINTS_TUTORIAL_GLOSSARY: readonly WaypointsTutorialTermGroup[] 
           term: "Area",
           alias: "waypoint (in code)",
           meaning: "One named region of a layout, such as the bar or the grid.",
-          where: SEARCH2_WAYPOINT_ATTRIBUTE,
+          where: WAYPOINTS_ATTRIBUTE,
         },
         {
           term: "Matrix",
           meaning:
             "The grid of area names for one layout state. The CSS grid and the neighbor map both come from it.",
-          where: "Search2NavigationMatrix",
+          where: "WaypointsMatrix",
         },
         {
           term: "Neighbor",
@@ -69,7 +69,8 @@ export const WAYPOINTS_TUTORIAL_GLOSSARY: readonly WaypointsTutorialTermGroup[] 
         },
         {
           term: "Jump",
-          meaning: "Going straight to an area: F6, the right stick, LT and RT.",
+          meaning:
+            "Going straight to an area: F6, the right stick, LT and RT. Lands on the control you left there, or on the area itself.",
         },
         {
           term: "Cone",
@@ -89,14 +90,14 @@ export const WAYPOINTS_TUTORIAL_GLOSSARY: readonly WaypointsTutorialTermGroup[] 
           term: "Zone",
           meaning:
             "A part of an area with a role: chrome or content. Zones nest inside areas the way areas sit in the matrix, so moving between them is the same exercise one level down.",
-          where: SEARCH2_NAVIGATION_ZONE_ATTRIBUTE,
+          where: WAYPOINTS_ZONE_ATTRIBUTE,
           key: "zone",
         },
         {
           term: "Path",
           meaning:
             "An area and a zone joined by a dot, such as info.chrome. Debug names read as paths so the hierarchy shows.",
-          where: "search2NavigationPath",
+          where: "waypointsPath",
         },
         {
           term: "Chrome",
@@ -110,7 +111,7 @@ export const WAYPOINTS_TUTORIAL_GLOSSARY: readonly WaypointsTutorialTermGroup[] 
         {
           term: "Entry mark",
           meaning: "The control an area asks to be focused first.",
-          where: SEARCH2_NAVIGATION_ENTRY_ATTRIBUTE,
+          where: WAYPOINTS_ENTRY_ATTRIBUTE,
           key: "marked",
         },
         {

@@ -2,8 +2,11 @@ import { useEventListener } from "@vueuse/core";
 import type { Ref } from "vue";
 import { useEscapable } from "@/composables/useEscapable";
 import type { PAD_BUTTON } from "@/composables/useGamepad";
-import type { Search2LayoutPanel } from "@/views/Gallery/Search2/Search2.layout";
-import type { Search2Waypoints } from "@/views/Gallery/Search2/Search2.waypoints";
+import type {
+  Search2LayoutPanel,
+  Search2Waypoint,
+} from "@/views/Gallery/Search2/Search2.layout";
+import type { Waypoints } from "@/waypoints/waypoints.engine";
 
 export const SEARCH2_PANELS_TRIGGERS = {
   lt: "advancedSearch",
@@ -33,7 +36,7 @@ function isPanelTrigger(
 
 export function useSearch2Panels(
   root: Readonly<Ref<HTMLElement | null>>,
-  waypoints: Search2Waypoints,
+  waypoints: Waypoints<Search2Waypoint>,
   { covers, toggle, close }: Search2PanelsOptions,
 ): void {
   for (const panel of Object.keys(covers) as Search2LayoutPanel[]) {

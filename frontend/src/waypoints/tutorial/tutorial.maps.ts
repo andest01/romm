@@ -1,4 +1,4 @@
-import type { Search2NavigationMatrix } from "@/views/Gallery/Search2/Search2.navigation";
+import type { WaypointsMatrix } from "@/waypoints/waypoints.matrix";
 
 export interface WaypointsTutorialArea {
   label: string;
@@ -11,7 +11,7 @@ export interface WaypointsTutorialMap {
   id: string;
   title: string;
   blurb: string;
-  matrix: Search2NavigationMatrix<string>;
+  matrix: WaypointsMatrix<string>;
   areas: Readonly<Record<string, WaypointsTutorialArea>>;
   home: string;
   columns?: string;
