@@ -23,6 +23,10 @@ import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import CollectionPickerRow from "@/components/Collections/CollectionPickerRow.vue";
 import NewCollectionRow from "@/components/Collections/NewCollectionRow.vue";
+import {
+  manageCollectionsDialogMembership,
+  manageCollectionsDialogNextMembership,
+} from "@/components/Dialogs/ManageCollectionsDialog.membership";
 import GameCard from "@/components/GameCard/GameCard.vue";
 import { useBreakpoint } from "@/composables/useBreakpoint";
 import { useEmitterEvent } from "@/composables/useEmitterEvent";
@@ -99,16 +103,10 @@ watch(show, (open) => {
 function membershipState(collection: Collection): "off" | "some" | "all" {
   const override = optimistic.value.get(collection.id);
   if (override !== undefined) return override;
-  if (roms.value.length === 0) return "off";
-  const ids = collection.rom_ids ?? [];
-  const idSet = new Set(ids);
-  let inCount = 0;
-  for (const rom of roms.value) {
-    if (idSet.has(rom.id)) inCount += 1;
-  }
-  if (inCount === 0) return "off";
-  if (inCount === roms.value.length) return "all";
-  return "some";
+  return manageCollectionsDialogMembership(
+    collection.rom_ids ?? [],
+    roms.value.map((rom) => rom.id),
+  );
 }
 
 async function toggle(collection: Collection) {
@@ -118,7 +116,7 @@ async function toggle(collection: Collection) {
   //   off  → all  (add every selected rom to the collection)
   //   some → all  (add the missing ones, no removals)
   //   all  → off  (remove every selected rom from the collection)
-  const nextState: "off" | "all" = prevState === "all" ? "off" : "all";
+  const nextState = manageCollectionsDialogNextMembership(prevState);
   const adding = nextState === "all";
 
   optimistic.value.set(collection.id, nextState);
