@@ -6,8 +6,19 @@ import {
   formatReleaseDate,
   formatTrackTime,
   newYearUtcOffsetMinutes,
+  playtimeHoursToSeconds,
+  playtimeSecondsToHours,
   releaseYear,
 } from "./time";
+
+describe("playtimeSecondsToHours", () => {
+  it("undoes playtimeHoursToSeconds and drops missing or bad bounds", () => {
+    expect(playtimeSecondsToHours(playtimeHoursToSeconds(2.5))).toBe(2.5);
+    expect(playtimeSecondsToHours(null)).toBeNull();
+    expect(playtimeSecondsToHours(undefined)).toBeNull();
+    expect(playtimeSecondsToHours(-1)).toBeNull();
+  });
+});
 
 // West of UTC on purpose: release dates are UTC-midnight timestamps, so a
 // local-time reader lands on the previous day. See rommapp/romm#4321.

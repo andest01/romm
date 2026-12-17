@@ -97,6 +97,14 @@ export function playtimeHoursToSeconds(hours: number | null): number | null {
   return Math.round(hours * SECONDS_PER_HOUR);
 }
 
+/** A length-filter bound in the API's seconds, as the hours a user types. */
+export function playtimeSecondsToHours(
+  seconds: number | null | undefined,
+): number | null {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return null;
+  return seconds / SECONDS_PER_HOUR;
+}
+
 // Several providers report a year-only release as 1 January, so on that date
 // the day carries no information at all.
 const AMBIGUOUS_RELEASE_DAY = "1-1";

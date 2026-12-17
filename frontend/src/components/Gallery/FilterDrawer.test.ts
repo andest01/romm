@@ -62,3 +62,52 @@ describe("FilterDrawer status filter", () => {
     expect(filter.filterStatuses).toContain(NO_STATUS_FILTER);
   });
 });
+
+describe("FilterDrawer store writes", () => {
+  function mountDrawer() {
+    return mount(FilterDrawer, {
+      props: { modelValue: true },
+      global: {
+        stubs: {
+          RDrawer: { template: "<div><slot /><slot name='footer' /></div>" },
+          FilterDrawerPanel: true,
+        },
+      },
+    });
+  }
+
+  it("writes each panel event to the same galleryFilter field", () => {
+    const filter = storeGalleryFilter();
+    filter.resetFilters();
+    const panel = mountDrawer().findComponent({ name: "FilterDrawerPanel" });
+
+    panel.vm.$emit("bool", "filterMatched", true);
+    panel.vm.$emit("selected", "genres", ["RPG"]);
+    panel.vm.$emit("logic", "genres", "all");
+    panel.vm.$emit("platformsLogic", "none");
+    panel.vm.$emit("length", 2, 10);
+
+    expect(filter.filterMatched).toBe(true);
+    expect(filter.selectedGenres).toEqual(["RPG"]);
+    expect(filter.genresLogic).toBe("all");
+    expect(filter.platformsLogic).toBe("none");
+    expect(filter.selectedLengthMinHours).toBe(2);
+    expect(filter.selectedLengthMaxHours).toBe(10);
+  });
+
+  it("resets every field from the footer", async () => {
+    const filter = storeGalleryFilter();
+    filter.filterFavorites = false;
+    filter.selectedTags = ["a"];
+    filter.setTagsLogic("none");
+    filter.setSelectedFilterLengthHours(1, null);
+    const wrapper = mountDrawer();
+
+    await wrapper.find("button").trigger("click");
+
+    expect(filter.filterFavorites).toBeNull();
+    expect(filter.selectedTags).toEqual([]);
+    expect(filter.tagsLogic).toBe("any");
+    expect(filter.selectedLengthMinHours).toBeNull();
+  });
+});
