@@ -142,6 +142,46 @@ describe("useSearch2StateGames", () => {
     expect(games.activeRom?.name).toBe("Game 4");
   });
 
+  it("knows every result position before its window loads", async () => {
+    games.startSearch({});
+    fake.searches[0]?.resolve(page(200));
+    await settle();
+    expect(games.positionOf(1)).toBe(0);
+    expect(games.positionOf(150)).toBe(149);
+    expect(games.positionOf(999)).toBeNull();
+    games.setActiveRom(150);
+    expect(games.activeRom).toBeNull();
+    games.requestWindows([149]);
+    const window = fake.windows[0];
+    if (window === undefined) throw new Error("no window was requested");
+    window.resolve(romsFor(window.ids));
+    await settle();
+    expect(games.activeRom?.id).toBe(150);
+  });
+
+  it("places positions from windows when the result has no id index", async () => {
+    games.startSearch({});
+    fake.searches[0]?.resolve({ ...page(3), rom_id_index: [] });
+    await settle();
+    expect(games.positionOf(2)).toBe(1);
+  });
+
+  it("forgets positions when a new search starts", async () => {
+    games.startSearch({});
+    fake.searches[0]?.resolve(page(10));
+    await settle();
+    games.startSearch({});
+    expect(games.positionOf(1)).toBeNull();
+    fake.searches[1]?.resolve({
+      total: 2,
+      char_index: {},
+      rom_id_index: [7, 1],
+      items: romsFor([7, 1]),
+    });
+    await settle();
+    expect(games.positionOf(1)).toBe(1);
+  });
+
   it("sets selection the same way however often it is asked", () => {
     games.setSelected(3, true);
     games.setSelected(3, true);

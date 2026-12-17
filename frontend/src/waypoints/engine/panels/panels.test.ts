@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref, shallowRef } from "vue";
 import { useWaypointsEnginePanels } from "@/waypoints/engine/panels/panels";
+import type { WaypointsPanel } from "@/waypoints/waypoints.events";
 
 function room() {
   document.body.innerHTML = `
@@ -8,14 +9,22 @@ function room() {
       <button id="query" data-waypoint="query">query</button>
       <aside data-waypoint="details"><button id="close">close</button></aside>
     </main>`;
-  const revealed = ref(false);
+  const panel = ref<WaypointsPanel>({ revealed: false, focus: "follow" });
+  const revealed = {
+    get value() {
+      return panel.value.revealed;
+    },
+    set value(next: boolean) {
+      panel.value = { ...panel.value, revealed: next };
+    },
+  };
   const goTo = vi.fn<(waypoint: string) => void>();
   const scope = effectScope();
   scope.run(() =>
     useWaypointsEnginePanels({
       root: shallowRef(document.querySelector("main")),
       order: ["query", "details"],
-      panels: { details: revealed },
+      panels: { details: panel },
       waypointOf: (element) =>
         element?.closest("[data-waypoint]")?.getAttribute("data-waypoint") ??
         null,
@@ -28,7 +37,7 @@ function room() {
     if (!(found instanceof HTMLElement)) throw new Error(`missing ${id}`);
     return found;
   };
-  return { revealed, goTo, scope, button };
+  return { panel, revealed, goTo, scope, button };
 }
 
 const flush = async () => {
@@ -46,6 +55,34 @@ describe("useWaypointsEnginePanels", () => {
     revealed.value = true;
     await flush();
     expect(goTo).toHaveBeenCalledWith("details");
+    scope.stop();
+  });
+
+  it("goes to a panel that opens with focus follow", async () => {
+    const { panel, goTo, scope } = room();
+    panel.value = { revealed: true, focus: "follow" };
+    await flush();
+    expect(goTo).toHaveBeenCalledWith("details");
+    scope.stop();
+  });
+
+  it("leaves focus where it is when a panel opens with focus stay", async () => {
+    const { panel, goTo, scope, button } = room();
+    button("query").focus();
+    panel.value = { revealed: true, focus: "stay" };
+    await flush();
+    expect(goTo).not.toHaveBeenCalled();
+    expect(document.activeElement?.id).toBe("query");
+    scope.stop();
+  });
+
+  it("does not move focus when only the preference changes", async () => {
+    const { panel, goTo, scope } = room();
+    panel.value = { revealed: true, focus: "stay" };
+    await flush();
+    panel.value = { revealed: true, focus: "follow" };
+    await flush();
+    expect(goTo).not.toHaveBeenCalled();
     scope.stop();
   });
 

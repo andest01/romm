@@ -11,6 +11,10 @@ import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
 
 export type Search2StateGamesSelectionRomId = Search2RomModel["id"];
 
+export type Search2StateGamesSelectionRomOf = (
+  id: Search2StateGamesSelectionRomId | null,
+) => Search2RomModel | null;
+
 export type Search2StateGamesSelectionIds =
   ReadonlySet<Search2StateGamesSelectionRomId>;
 
@@ -30,7 +34,7 @@ export interface Search2StateGamesSelection {
 }
 
 export function useSearch2StateGamesSelection(
-  byPosition: Readonly<Ref<Search2StateGamesSelectionByPosition>>,
+  romOf: Search2StateGamesSelectionRomOf,
 ): Search2StateGamesSelection {
   const activeRomId = ref<Search2StateGamesSelectionRomId | null>(null);
   const selectedRomIds = shallowRef<Search2StateGamesSelectionIds>(new Set());
@@ -38,9 +42,7 @@ export function useSearch2StateGamesSelection(
   return {
     activeRomId,
     selectedRomIds,
-    activeRom: computed(() =>
-      search2StateGamesSelectionFind(byPosition.value, activeRomId.value),
-    ),
+    activeRom: computed(() => romOf(activeRomId.value)),
     isSelected: (id) => selectedRomIds.value.has(id),
     setActiveRom: (id) => {
       activeRomId.value = id;

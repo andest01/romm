@@ -9,7 +9,9 @@
   "jump-to": "Скочи до {letter}",
   "jump-to-letter": "Скочи до буква",
   "jump-to-section": "Скочи до раздел",
+  "pick-a-game-first": "Първо изберете игра.",
   "results-of-total": "{count} от {total}",
+  "search-games": "Търсене на игри",
   "section-unknown": "Неизвестно",
   "selection-clear": "Изчисти избора",
   "selection-collections": "Управление на колекции",
@@ -39,5 +41,6 @@
   "view-grid": "Решетка",
   "view-grouped": "Групирай по буква",
   "view-list": "Списък",
-  "view-sections": "Групирай по раздели"
+  "view-sections": "Групирай по раздели",
+  "view-tile": "Малки плочки"
 }

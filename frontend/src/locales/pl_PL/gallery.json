@@ -9,7 +9,9 @@
   "jump-to": "Przejdź do {letter}",
   "jump-to-letter": "Przejdź do litery",
   "jump-to-section": "Przejdź do sekcji",
+  "pick-a-game-first": "Najpierw wybierz grę.",
   "results-of-total": "{count} z {total}",
+  "search-games": "Szukaj gier",
   "section-unknown": "Nieznane",
   "selection-clear": "Wyczyść zaznaczenie",
   "selection-collections": "Zarządzaj kolekcjami",
@@ -39,5 +41,6 @@
   "view-grid": "Siatka",
   "view-grouped": "Grupuj według litery",
   "view-list": "Lista",
-  "view-sections": "Grupuj w sekcje"
+  "view-sections": "Grupuj w sekcje",
+  "view-tile": "Małe kafelki"
 }

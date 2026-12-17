@@ -9,7 +9,9 @@
   "jump-to": "رفتن به {letter}",
   "jump-to-letter": "رفتن به حرف",
   "jump-to-section": "رفتن به بخش",
+  "pick-a-game-first": "ابتدا یک بازی انتخاب کنید.",
   "results-of-total": "{count} از {total}",
+  "search-games": "جستجوی بازی‌ها",
   "section-unknown": "نامشخص",
   "selection-clear": "پاک کردن انتخاب",
   "selection-collections": "مدیریت مجموعه‌ها",
@@ -39,5 +41,6 @@
   "view-grid": "شبکه‌ای",
   "view-grouped": "گروه‌بندی بر اساس حرف",
   "view-list": "فهرستی",
-  "view-sections": "گروه‌بندی بر اساس بخش"
+  "view-sections": "گروه‌بندی بر اساس بخش",
+  "view-tile": "کاشی‌های کوچک"
 }

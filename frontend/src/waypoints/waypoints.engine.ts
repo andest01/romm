@@ -31,6 +31,7 @@ import {
 import {
   waypointsEmit,
   type WaypointsInput,
+  type WaypointsPanel,
   type WaypointsStep,
 } from "@/waypoints/waypoints.events";
 import {
@@ -57,7 +58,7 @@ export interface WaypointsOptions<W extends string> {
     rung: WaypointsEntryRung,
     zone?: WaypointsZone,
   ) => void;
-  panels: Readonly<Partial<Record<W, Readonly<Ref<boolean>>>>>;
+  panels: Readonly<Partial<Record<W, Readonly<Ref<WaypointsPanel>>>>>;
   home: () => W;
 }
 

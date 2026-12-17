@@ -20,6 +20,7 @@ import type {
   Search2StateCollectionsSourceRomIds,
 } from "@/views/Gallery/Search2/state/state.collections.source";
 import type { Search2StateSource } from "@/views/Gallery/Search2/state/state.source";
+import type { WaypointsReveal } from "@/waypoints/waypoints.events";
 
 export type Search2Params = Omit<GetRomsParams, "signal">;
 
@@ -51,14 +52,24 @@ export interface Search2QueryState {
 export interface Search2DetailsState {
   detailsStatus: Search2LayoutStatus;
   selectedDetail: Search2DetailsView;
+  detailsFocus: WaypointsReveal["focus"];
 }
+
+export type Search2DetailsPush = Partial<
+  Pick<Search2DetailsState, "selectedDetail" | "detailsFocus">
+>;
 
 export interface Search2AdvancedSearchState {
   advancedSearchChoice: Search2LayoutStatus | "auto";
+  advancedSearchFocus: WaypointsReveal["focus"];
   advancedSearchDraftParams: Search2Params;
   advancedSearchLoadingState: Search2LoadingState;
   advancedSearchFilterValues: Partial<RomFiltersDict>;
 }
+
+export type Search2AdvancedSearchPush = Partial<
+  Pick<Search2AdvancedSearchState, "advancedSearchFocus">
+>;
 
 export interface Search2GamesState<TRomModel extends Search2RomModel> {
   gamesDisplay: Search2GamesDisplay;
@@ -109,6 +120,7 @@ export interface Search2AdvancedSearchActions {
   setAdvancedSearchChoice(
     choice: Search2AdvancedSearchState["advancedSearchChoice"],
   ): void;
+  revealAdvancedSearch(push?: Search2AdvancedSearchPush): void;
   setAdvancedSearchDraftParams(params: Search2Params): void;
   fetchAdvancedSearchFilterValues(
     source: Search2StateSource,
@@ -148,6 +160,7 @@ export interface Search2GamesActions<TRomModel extends Search2RomModel> {
 }
 
 export interface Search2DetailsActions {
+  reveal(push?: Search2DetailsPush): void;
   setDetailsStatus(status: Search2LayoutStatus): void;
   selectDetail(view: Search2DetailsView): void;
 }
@@ -195,5 +208,5 @@ export interface Search2Store<TRomModel extends Search2RomModel> {
     Search2CollectionsGetters &
     Search2CollectionsActions;
   readonly summary: Search2Summary;
-  openGame(id: TRomModel["id"]): void;
+  openGame(id: TRomModel["id"], push?: Search2DetailsPush): void;
 }

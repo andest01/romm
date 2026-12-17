@@ -9,7 +9,9 @@
   "jump-to": "Přejít na {letter}",
   "jump-to-letter": "Přejít na písmeno",
   "jump-to-section": "Přejít na sekci",
+  "pick-a-game-first": "Nejprve vyberte hru.",
   "results-of-total": "{count} z {total}",
+  "search-games": "Hledat hry",
   "section-unknown": "Neznámé",
   "selection-clear": "Zrušit výběr",
   "selection-collections": "Spravovat kolekce",
@@ -39,5 +41,6 @@
   "view-grid": "Mřížka",
   "view-grouped": "Seskupit podle písmene",
   "view-list": "Seznam",
-  "view-sections": "Seskupit do sekcí"
+  "view-sections": "Seskupit do sekcí",
+  "view-tile": "Malé dlaždice"
 }

@@ -9,7 +9,9 @@
   "jump-to": "{letter}へジャンプ",
   "jump-to-letter": "文字へジャンプ",
   "jump-to-section": "セクションへジャンプ",
+  "pick-a-game-first": "先にゲームを選んでください。",
   "results-of-total": "{count} / {total}",
+  "search-games": "ゲームを検索",
   "section-unknown": "不明",
   "selection-clear": "選択をクリア",
   "selection-collections": "コレクションを管理",
@@ -39,5 +41,6 @@
   "view-grid": "グリッド",
   "view-grouped": "文字でグループ化",
   "view-list": "リスト",
-  "view-sections": "セクションでグループ化"
+  "view-sections": "セクションでグループ化",
+  "view-tile": "小さいタイル"
 }

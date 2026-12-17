@@ -1,0 +1,25 @@
+.search2-query {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--r-space-2) var(--r-row-pad);
+}
+
+.search2-query__search {
+  flex: 0 1 360px;
+  min-width: 0;
+}
+
+.search2-query__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.search2-query__count {
+  color: var(--r-color-fg-muted);
+  font-size: var(--r-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -56,6 +56,8 @@ const advancedSearchRevealed = computed(
   () => view.value.advancedSearchRevealed,
 );
 const detailsRevealed = computed(() => view.value.detailsRevealed);
+const advancedSearchPanel = computed(() => view.value.panels.advancedSearch);
+const detailsPanel = computed(() => view.value.panels.details);
 
 const closeAdvancedSearch = () => emit("closeAdvancedSearch");
 const closeDetails = () => emit("closeDetails");
@@ -64,7 +66,7 @@ const selectDetail = (view: Search2DetailsView) => emit("selectDetail", view);
 const waypoints = useWaypoints<Search2Waypoint>(root, matrix, {
   order: SEARCH2_WAYPOINTS,
   arrive: (waypoint) => emit("waypoint", waypoint),
-  panels: { advancedSearch: advancedSearchRevealed, details: detailsRevealed },
+  panels: { advancedSearch: advancedSearchPanel, details: detailsPanel },
   home: () => view.value.home,
 });
 

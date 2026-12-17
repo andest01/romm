@@ -1,5 +1,6 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { SEARCH2_COLLECTION_DETAILS_A11Y_PARAMETERS } from "@/views/Gallery/Search2/details/collection-details/collection-details.a11y";
+import { useSearch2State } from "./Search2.state";
 import * as Container from "./search2.container.stories";
 
 type Story = typeof Container.Container;
@@ -22,6 +23,45 @@ const sizeTestFrame = async (width: number, height: number) => {
     .then(({ page }) => page.viewport(width, height).then(() => true))
     .catch(() => false);
   if (resized) await new Promise((done) => setTimeout(done, 50));
+};
+
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) {
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  }
+};
+
+export const DetailsFocus: Story = {
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame(1280, 800);
+    const canvas = within(canvasElement);
+    const search2 = useSearch2State();
+    const details = () =>
+      canvas.queryByRole("complementary", { name: "Details" });
+    const tile = await canvas.findByRole(
+      "button",
+      { name: "Star Courier" },
+      { timeout: 5000 },
+    );
+    const first = search2.games.romAt(0);
+    if (!first) throw new Error("no first game");
+
+    await step("Opening with focus stay leaves focus on the tile", async () => {
+      tile.focus();
+      search2.openGame(first.id, { detailsFocus: "stay" });
+      await waitFor(() => expect(details()).not.toBeNull());
+      await frames(3);
+      await expect(document.activeElement).toBe(tile);
+    });
+
+    await step("A later opening without a push follows again", async () => {
+      search2.details.setDetailsStatus("hidden");
+      await waitFor(() => expect(details()).toBeNull());
+      tile.focus();
+      search2.openGame(first.id);
+      await waitFor(() => expect(details()).toHaveFocus());
+    });
+  },
 };
 
 export const Harness: Story = {

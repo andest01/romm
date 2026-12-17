@@ -13,6 +13,12 @@ import {
   SEARCH2_GAMES_DEFAULT_DISPLAY,
   type Search2GamesDisplay,
 } from "@/views/Gallery/Search2/games/games";
+import {
+  search2StateGamesPositionsIndex,
+  search2StateGamesPositionsMissing,
+  search2StateGamesPositionsRom,
+  type Search2StateGamesPositions,
+} from "@/views/Gallery/Search2/state/state.games.positions";
 import { useSearch2StateGamesRequests } from "@/views/Gallery/Search2/state/state.games.requests";
 import { useSearch2StateGamesSelection } from "@/views/Gallery/Search2/state/state.games.selection";
 import {
@@ -42,8 +48,11 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   const windows = shallowRef(new Map<number, Search2WindowStatus>());
   const byPosition = shallowRef(new Map<Search2Position, Search2RomModel>());
   const wanted = shallowRef<readonly number[]>([]);
+  const positions = shallowRef<Search2StateGamesPositions>(new Map());
 
-  const selection = useSearch2StateGamesSelection(byPosition);
+  const selection = useSearch2StateGamesSelection((id) =>
+    search2StateGamesPositionsRom(byPosition.value, positions.value, id),
+  );
 
   const romWindows = computed<Search2RomWindows<Search2RomModel>>(() => ({
     epoch: epoch.value,
@@ -56,6 +65,9 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
 
   const romAt = (position: Search2Position) =>
     byPosition.value.get(position) ?? null;
+
+  const positionOf = (id: Search2RomModel["id"]) =>
+    positions.value.get(id) ?? null;
 
   const setWindow = (offset: number, status: Search2WindowStatus) => {
     windows.value = new Map(windows.value).set(offset, status);
@@ -76,6 +88,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     epoch.value = next;
     results.value = null;
     byPosition.value = new Map();
+    positions.value = new Map();
     windows.value = new Map([[0, "pending"]]);
     gamesLoadingState.value = "loading";
     gamesError.value = null;
@@ -99,6 +112,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   function receiveResults(next: Search2ResultSet) {
     if (next.epoch !== epoch.value) return;
     results.value = next;
+    positions.value = search2StateGamesPositionsIndex(next.rom_id_index);
     gamesLoadingState.value = "success";
   }
 
@@ -150,9 +164,15 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   ) {
     if (at !== epoch.value) return;
     const index = results.value?.rom_id_index ?? [];
-    search2StateGamesWindowsPlace(index, offset, roms).forEach(
-      ([position, rom]) => byPosition.value.set(position, rom),
-    );
+    const placed = search2StateGamesWindowsPlace(index, offset, roms);
+    placed.forEach(([position, rom]) => byPosition.value.set(position, rom));
+    const missing = search2StateGamesPositionsMissing(positions.value, placed);
+    if (missing.length > 0) {
+      positions.value = new Map([
+        ...positions.value,
+        ...missing.map(([position, rom]) => [rom.id, position] as const),
+      ]);
+    }
     triggerRef(byPosition);
     setWindow(offset, "loaded");
     pump();
@@ -174,6 +194,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     romWindows,
     hasResults,
     romAt,
+    positionOf,
     setSource,
     setGamesDisplay,
     startSearch,

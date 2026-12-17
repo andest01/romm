@@ -62,6 +62,33 @@ describe("search2LayoutView", () => {
     expect(view.matrix).toBe(SEARCH2_NAVIGATION_MATRIX_COVERED);
   });
 
+  it("hands each panel its revealed flag and a follow focus by default", () => {
+    const view = search2LayoutView(
+      { advancedSearchStatus: "hidden", detailsStatus: "revealed" },
+      desktop,
+    );
+    expect(view.panels).toEqual({
+      advancedSearch: { revealed: false, focus: "follow" },
+      details: { revealed: true, focus: "follow" },
+    });
+  });
+
+  it("hands each panel the focus its caller pushed", () => {
+    const view = search2LayoutView(
+      {
+        advancedSearchStatus: "revealed",
+        advancedSearchFocus: "follow",
+        detailsStatus: "revealed",
+        detailsFocus: "stay",
+      },
+      desktop,
+    );
+    expect(view.panels).toEqual({
+      advancedSearch: { revealed: true, focus: "follow" },
+      details: { revealed: true, focus: "stay" },
+    });
+  });
+
   it("shows only query and games with both panels hidden", () => {
     const view = search2LayoutView(
       { advancedSearchStatus: "hidden", detailsStatus: "hidden" },

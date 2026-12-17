@@ -9,7 +9,9 @@
   "jump-to": "跳转到 {letter}",
   "jump-to-letter": "跳转到字母",
   "jump-to-section": "跳转到分区",
+  "pick-a-game-first": "请先选择一个游戏。",
   "results-of-total": "{count} / {total}",
+  "search-games": "搜索游戏",
   "section-unknown": "未知",
   "selection-clear": "清除选择",
   "selection-collections": "管理收藏",
@@ -39,5 +41,6 @@
   "view-grid": "网格",
   "view-grouped": "按字母分组",
   "view-list": "列表",
-  "view-sections": "按分区分组"
+  "view-sections": "按分区分组",
+  "view-tile": "小图块"
 }

@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import { computed, defineComponent, markRaw, watch } from "vue";
+import { watch } from "vue";
 import { useSpatialNav } from "@/composables/useSpatialNav";
-import { RButton, RTextField } from "@/lib";
 import storePlatforms from "@/stores/platforms";
 import {
   SEARCH2_FIXTURES_PLATFORM_MODELS,
@@ -13,67 +12,10 @@ import Search2AdvancedSearchContainer from "./advanced-search/advanced-search.co
 import Search2CollectionDetailsContainer from "./details/collection-details/collection-details.container.vue";
 import Search2GameDetailsContainer from "./details/game-details/game-details.container.vue";
 import Search2GamesContainer from "./games/games.container.vue";
+import Search2QueryContainer from "./query/query.container.vue";
 import Search2Container from "./search2.container.vue";
 import { useSearch2StateCollections } from "./state/state.collections";
 import { useSearch2StateGames } from "./state/state.games";
-
-const HarnessQuery = markRaw(
-  defineComponent({
-    name: "HarnessQuery",
-    components: { RButton, RTextField },
-    setup() {
-      const search2 = useSearch2State();
-      const queryText = computed({
-        get: () => search2.query.queryText,
-        set: (text: string) => search2.query.setQueryText(text),
-      });
-      return { search2, queryText };
-    },
-    template: `
-      <div class="harness-query">
-        <RTextField v-model="queryText" label="Search games" type="search" hide-details />
-        <RButton
-          prepend-icon="mdi-filter-variant"
-          variant="text"
-          :active="search2.advancedSearch.advancedSearchStatus === 'revealed'"
-          @click="search2.advancedSearch.setAdvancedSearchChoice(search2.advancedSearch.advancedSearchStatus === 'revealed' ? 'hidden' : 'revealed')"
-        >Filters</RButton>
-        <div role="group" aria-label="Games display" class="harness-query__displays">
-          <RButton
-            prepend-icon="mdi-view-agenda-outline"
-            variant="text"
-            :active="search2.games.gamesDisplay === 'tile'"
-            @click="search2.games.setGamesDisplay('tile')"
-          >Small</RButton>
-          <RButton
-            prepend-icon="mdi-view-grid-outline"
-            variant="text"
-            :active="search2.games.gamesDisplay === 'grid'"
-            @click="search2.games.setGamesDisplay('grid')"
-          >Large</RButton>
-        </div>
-        <span class="harness-query__count" aria-live="polite">
-          <template v-if="search2.summary.gamesLoadingState === 'success'">{{ search2.summary.total }} games</template>
-          <template v-else-if="search2.summary.gamesLoadingState === 'error'">Search failed</template>
-          <template v-else>Searching</template>
-        </span>
-        <RButton
-          prepend-icon="mdi-information-outline"
-          variant="text"
-          :active="search2.details.detailsStatus === 'revealed'"
-          @click="search2.details.setDetailsStatus(search2.details.detailsStatus === 'revealed' ? 'hidden' : 'revealed')"
-        >Details</RButton>
-      </div>
-    `,
-  }),
-);
-
-const HARNESS_STYLES = `
-  .harness-query { display: flex; align-items: center; gap: var(--r-space-2); padding: var(--r-space-2) var(--r-row-pad); }
-  .harness-query > :first-child { flex: 1; min-width: 0; }
-  .harness-query__displays { display: flex; gap: var(--r-space-1); }
-  .harness-query__count { color: var(--r-color-fg-secondary); white-space: nowrap; }
-`;
 
 interface Search2ContainerHarnessArgs {
   delayMs: number;
@@ -92,7 +34,7 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
     docs: {
       description: {
         component:
-          "The real container and the real Search2 stores, fed by in-memory sources instead of the rom and collection APIs. The query bar is still a placeholder; advanced search, games and both details views are the real containers.",
+          "The real container and the real Search2 stores, fed by in-memory sources instead of the rom and collection APIs. The query bar, advanced search, games and both details views are the real containers.",
       },
     },
   },
@@ -118,7 +60,7 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
       );
       return {
         areas: {
-          query: HarnessQuery,
+          query: Search2QueryContainer,
           advancedSearch: Search2AdvancedSearchContainer,
           games: Search2GamesContainer,
           details: {
@@ -126,12 +68,10 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
             collectionDetails: Search2CollectionDetailsContainer,
           },
         },
-        styles: HARNESS_STYLES,
       };
     },
     template: `
       <div style="height:100vh">
-        <component is="style">{{ styles }}</component>
         <Search2Container v-bind="areas" />
       </div>`,
   }),

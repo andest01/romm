@@ -1,0 +1,20 @@
+.query-story {
+  min-height: 100vh;
+  color: var(--r-color-fg);
+  background: var(--r-color-bg);
+}
+
+.query-story__store {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--r-space-1) var(--r-space-3);
+  margin: 0;
+  padding: var(--r-space-3) var(--r-row-pad);
+  color: var(--r-color-fg-secondary);
+  font-size: var(--r-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.query-story__store dd {
+  margin: 0;
+}

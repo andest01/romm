@@ -9,7 +9,9 @@
   "jump-to": "{letter} harfine git",
   "jump-to-letter": "Harfe git",
   "jump-to-section": "Bölüme git",
+  "pick-a-game-first": "Önce bir oyun seçin.",
   "results-of-total": "{count} / {total}",
+  "search-games": "Oyun ara",
   "section-unknown": "Bilinmiyor",
   "selection-clear": "Seçimi temizle",
   "selection-collections": "Koleksiyonları yönet",
@@ -39,5 +41,6 @@
   "view-grid": "Izgara",
   "view-grouped": "Harfe göre grupla",
   "view-list": "Liste",
-  "view-sections": "Bölümlere göre grupla"
+  "view-sections": "Bölümlere göre grupla",
+  "view-tile": "Küçük döşemeler"
 }

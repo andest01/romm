@@ -9,7 +9,9 @@
   "jump-to": "Перейти до {letter}",
   "jump-to-letter": "Перейти до літери",
   "jump-to-section": "Перейти до розділу",
+  "pick-a-game-first": "Спочатку виберіть гру.",
   "results-of-total": "{count} із {total}",
+  "search-games": "Пошук ігор",
   "section-unknown": "Невідомо",
   "selection-clear": "Очистити вибір",
   "selection-collections": "Керувати добірками",
@@ -39,5 +41,6 @@
   "view-grid": "Сітка",
   "view-grouped": "Групувати за літерою",
   "view-list": "Список",
-  "view-sections": "Групувати за розділами"
+  "view-sections": "Групувати за розділами",
+  "view-tile": "Малі плитки"
 }

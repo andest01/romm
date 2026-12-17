@@ -9,7 +9,9 @@
   "jump-to": "Sari la {letter}",
   "jump-to-letter": "Sari la literă",
   "jump-to-section": "Sari la secțiune",
+  "pick-a-game-first": "Alege mai întâi un joc.",
   "results-of-total": "{count} din {total}",
+  "search-games": "Caută jocuri",
   "section-unknown": "Necunoscut",
   "selection-clear": "Șterge selecția",
   "selection-collections": "Gestionează colecțiile",
@@ -39,5 +41,6 @@
   "view-grid": "Grilă",
   "view-grouped": "Grupare după literă",
   "view-list": "Listă",
-  "view-sections": "Grupare pe secțiuni"
+  "view-sections": "Grupare pe secțiuni",
+  "view-tile": "Plăci mici"
 }

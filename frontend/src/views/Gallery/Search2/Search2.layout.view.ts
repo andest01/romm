@@ -16,6 +16,10 @@ import {
   type Search2DetailsViewOption,
 } from "@/views/Gallery/Search2/details/details";
 import { WAYPOINTS_KEYSHORTCUTS } from "@/waypoints/waypoints.engine";
+import type {
+  WaypointsPanel,
+  WaypointsReveal,
+} from "@/waypoints/waypoints.events";
 import { WAYPOINTS_ATTRIBUTE } from "@/waypoints/waypoints.matrix";
 
 export interface Search2LayoutViewBreakpoints {
@@ -26,13 +30,17 @@ export interface Search2LayoutViewBreakpoints {
 export type Search2LayoutViewStatuses = Pick<
   Search2LayoutProps,
   "advancedSearchStatus" | "detailsStatus"
->;
+> & {
+  readonly [Focus in "advancedSearchFocus" | "detailsFocus"]?:
+    WaypointsReveal["focus"] | undefined;
+};
 
 export interface Search2LayoutView {
   readonly advancedSearchRevealed: boolean;
   readonly advancedSearchShown: boolean;
   readonly advancedSearchHidden: boolean;
   readonly detailsRevealed: boolean;
+  readonly panels: Readonly<Record<Search2LayoutPanel, WaypointsPanel>>;
   readonly covers: Readonly<Record<Search2LayoutPanel, boolean>>;
   readonly cover: Search2LayoutCover;
   readonly home: Search2Waypoint;
@@ -77,36 +85,52 @@ function search2LayoutViewCover(
 
 function search2LayoutViewClasses(
   advancedSearchShown: boolean,
-  detailsStatus: Search2LayoutStatus,
+  detailsRevealed: boolean,
 ): readonly string[] {
   return [
     `search2-layout--advanced-search-${statusOf(advancedSearchShown)}`,
-    `search2-layout--details-${detailsStatus}`,
+    `search2-layout--details-${statusOf(detailsRevealed)}`,
   ];
 }
 
+function search2LayoutViewPanels({
+  advancedSearchStatus,
+  advancedSearchFocus = "follow",
+  detailsStatus,
+  detailsFocus = "follow",
+}: Readonly<Search2LayoutViewStatuses>): Search2LayoutView["panels"] {
+  return {
+    advancedSearch: {
+      revealed: revealed(advancedSearchStatus),
+      focus: advancedSearchFocus,
+    },
+    details: { revealed: revealed(detailsStatus), focus: detailsFocus },
+  };
+}
+
 export function search2LayoutView(
-  { advancedSearchStatus, detailsStatus }: Readonly<Search2LayoutViewStatuses>,
+  statuses: Readonly<Search2LayoutViewStatuses>,
   { xs, smAndDown }: Search2LayoutViewBreakpoints,
 ): Search2LayoutView {
-  const detailsRevealed = revealed(detailsStatus);
-  const advancedSearchRevealed = revealed(advancedSearchStatus);
+  const panels = search2LayoutViewPanels(statuses);
+  const detailsRevealed = panels.details.revealed;
   const detailsCovers = smAndDown && detailsRevealed;
-  const advancedSearchShown = advancedSearchRevealed && !detailsCovers;
+  const advancedSearchShown = panels.advancedSearch.revealed && !detailsCovers;
   const covers = {
     advancedSearch: xs && advancedSearchShown,
     details: detailsCovers,
   };
   const cover = search2LayoutViewCover(covers);
   return {
-    advancedSearchRevealed,
+    advancedSearchRevealed: panels.advancedSearch.revealed,
     advancedSearchShown,
     advancedSearchHidden: !advancedSearchShown,
     detailsRevealed,
+    panels,
     covers,
     cover,
     home: cover === "none" ? "games" : cover,
-    classes: search2LayoutViewClasses(advancedSearchShown, detailsStatus),
+    classes: search2LayoutViewClasses(advancedSearchShown, detailsRevealed),
     matrix: search2NavigationMatrixFor({
       cover,
       advancedSearchShown,

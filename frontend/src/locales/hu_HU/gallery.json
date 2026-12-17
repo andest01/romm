@@ -9,7 +9,9 @@
   "jump-to": "Ugrás: {letter}",
   "jump-to-letter": "Ugrás betűhöz",
   "jump-to-section": "Ugrás szakaszhoz",
+  "pick-a-game-first": "Először válassz egy játékot.",
   "results-of-total": "{count} / {total}",
+  "search-games": "Játékok keresése",
   "section-unknown": "Ismeretlen",
   "selection-clear": "Kijelölés törlése",
   "selection-collections": "Gyűjtemények kezelése",
@@ -39,5 +41,6 @@
   "view-grid": "Rács",
   "view-grouped": "Csoportosítás betű szerint",
   "view-list": "Lista",
-  "view-sections": "Csoportosítás szakaszokba"
+  "view-sections": "Csoportosítás szakaszokba",
+  "view-tile": "Kis csempék"
 }

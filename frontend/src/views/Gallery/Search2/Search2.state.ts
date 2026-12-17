@@ -33,10 +33,9 @@ export function useSearch2State(): Search2Store<Search2RomModel> {
     get summary() {
       return summary.value;
     },
-    openGame(id) {
+    openGame(id, push) {
       games.setActiveRom(id);
-      details.selectDetail("gameDetails");
-      details.setDetailsStatus("revealed");
+      details.reveal({ selectedDetail: "gameDetails", ...push });
     },
   };
 }

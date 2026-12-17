@@ -9,7 +9,9 @@
   "jump-to": "Gå till {letter}",
   "jump-to-letter": "Gå till bokstav",
   "jump-to-section": "Gå till avsnitt",
+  "pick-a-game-first": "Välj ett spel först.",
   "results-of-total": "{count} av {total}",
+  "search-games": "Sök spel",
   "section-unknown": "Okänt",
   "selection-clear": "Rensa markering",
   "selection-collections": "Hantera samlingar",
@@ -39,5 +41,6 @@
   "view-grid": "Rutnät",
   "view-grouped": "Gruppera efter bokstav",
   "view-list": "Lista",
-  "view-sections": "Gruppera i avsnitt"
+  "view-sections": "Gruppera i avsnitt",
+  "view-tile": "Små rutor"
 }

@@ -51,7 +51,7 @@ export const selectionItems = <TItem extends { id: PropertyKey }>(
 
 - Plain select (click, Enter, A): becomes `[item]`; the anchor is its position.
 - Toggle (checkbox, Space, Ctrl+click, X): adds or removes one item.
-- Range (Shift+click, Shift+arrows): every loaded item between the anchor and the target; positions not loaded are skipped.
+- Range (Shift+click, Shift+arrows): replaces the selection with every loaded item between the anchor and the target, so Shift can shrink back toward the anchor; positions not loaded are skipped; the anchor stays. (Decided 2026-12-17: replace, not the gallery's add-to; the owner plans to revisit.)
 - Clear (Escape, Back, the bar's close button).
 - A new search clears the anchor and drops items not in the new result.
 - Select all is shelved.
@@ -277,6 +277,6 @@ Hot files and their single owner: `Search2.interface.ts` (F1, then U4 adds the d
 
 - Commit the work in place, in groups: the FilterDrawer panel split (with `playtimeSecondsToHours`), the ManageCollectionsDialog membership extraction, then the Search2 state, details and advanced-search work.
 - Keep out of commits: `backend/romm_base/config/config.yml`, `docker-compose.pg.yml`, `docker-compose.prod.yml`, `games/bench/Firefox 2026-12-16 18.42 profile.json.gz` (move it outside `src/`).
-- Done 2026-12-17: deleted the unused `stores/Search.rom.ts`; removed the unused `gallery.pick-a-game-first` key from the 21 locales; updated `Search2.gaps.notes.md`.
+- Done 2026-12-17: deleted the unused `stores/Search.rom.ts`; `gallery.pick-a-game-first` was removed in error (the empty states of game and collection details use it) and restored to all 21 locales; updated `Search2.gaps.notes.md`.
 
 A worktree starts from HEAD and would not see uncommitted work. Commit first, or run agents in this tree on the disjoint "Owns" lists above.

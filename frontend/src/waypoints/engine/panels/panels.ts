@@ -4,11 +4,12 @@ import {
   waypointsEngineFocused,
   waypointsEngineFocusIsLost,
 } from "@/waypoints/engine/dom/dom";
+import type { WaypointsPanel } from "@/waypoints/waypoints.events";
 
 export interface WaypointsEnginePanelsOptions<W extends string> {
   root: Readonly<Ref<HTMLElement | null>>;
   order: readonly W[];
-  panels: Readonly<Partial<Record<W, Readonly<Ref<boolean>>>>>;
+  panels: Readonly<Partial<Record<W, Readonly<Ref<WaypointsPanel>>>>>;
   waypointOf: (element: Element | null) => W | null;
   goTo: (waypoint: W) => void;
   home: () => W;
@@ -32,24 +33,28 @@ export function useWaypointsEnginePanels<W extends string>({
     else goTo(home());
   }
 
-  function follow(panel: W, revealed: Readonly<Ref<boolean>>): void {
+  function follow(panel: W, state: Readonly<Ref<WaypointsPanel>>): void {
     let before: HTMLElement | null = null;
-    watch(revealed, async (isRevealed) => {
-      if (isRevealed) {
-        before = waypointsEngineFocused();
+    watch(
+      () => state.value.revealed,
+      async (isRevealed) => {
+        if (isRevealed) {
+          before = waypointsEngineFocused();
+          if (state.value.focus === "stay") return;
+          await nextTick();
+          goTo(panel);
+          return;
+        }
+        const target = before;
+        before = null;
         await nextTick();
-        goTo(panel);
-        return;
-      }
-      const target = before;
-      before = null;
-      await nextTick();
-      if (waypointsEngineFocusIsLost()) restore(target);
-    });
+        if (waypointsEngineFocusIsLost()) restore(target);
+      },
+    );
   }
 
   order.forEach((panel) => {
-    const revealed = panels[panel];
-    if (revealed) follow(panel, revealed);
+    const state = panels[panel];
+    if (state) follow(panel, state);
   });
 }

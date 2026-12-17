@@ -9,6 +9,12 @@ export interface WaypointsBackSteps {
 
 export type WaypointsBackStep = WaypointsBackSteps[keyof WaypointsBackSteps];
 
+export interface WaypointsReveal {
+  focus: "follow" | "stay";
+}
+
+export type WaypointsPanel = { revealed: boolean } & WaypointsReveal;
+
 export type WaypointsInput =
   | { kind: "arrow"; direction: SpatialDirection }
   | { kind: "jump"; direction: SpatialDirection }

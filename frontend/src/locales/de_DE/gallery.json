@@ -9,7 +9,9 @@
   "jump-to": "Zu {letter} springen",
   "jump-to-letter": "Zu Buchstabe springen",
   "jump-to-section": "Zu Abschnitt springen",
+  "pick-a-game-first": "Wähle zuerst ein Spiel aus.",
   "results-of-total": "{count} von {total}",
+  "search-games": "Spiele suchen",
   "section-unknown": "Unbekannt",
   "selection-clear": "Auswahl aufheben",
   "selection-collections": "Sammlungen verwalten",
@@ -39,5 +41,6 @@
   "view-grid": "Raster",
   "view-grouped": "Nach Buchstaben gruppieren",
   "view-list": "Liste",
-  "view-sections": "In Abschnitte gruppieren"
+  "view-sections": "In Abschnitte gruppieren",
+  "view-tile": "Kleine Kacheln"
 }

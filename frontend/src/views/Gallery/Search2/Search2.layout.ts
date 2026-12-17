@@ -1,5 +1,6 @@
 import type { Component } from "vue";
 import type { Search2DetailsView } from "@/views/Gallery/Search2/details/details";
+import type { WaypointsReveal } from "@/waypoints/waypoints.events";
 
 export type Search2Waypoint = "query" | "advancedSearch" | "games" | "details";
 
@@ -28,7 +29,9 @@ export type Search2LayoutProps = {
   details: { [View in Search2DetailsView]: Component };
   selectedDetail: Search2DetailsView;
   advancedSearchStatus: Search2LayoutStatus;
+  advancedSearchFocus?: WaypointsReveal["focus"];
   detailsStatus: Search2LayoutStatus;
+  detailsFocus?: WaypointsReveal["focus"];
   queryText: string;
 };
 

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import type {
+  Search2AdvancedSearchPush,
   Search2AdvancedSearchState,
   Search2LoadingState,
   Search2Params,
@@ -13,6 +14,8 @@ export const useSearch2StateAdvancedSearch = defineStore(
   () => {
     const advancedSearchChoice =
       ref<Search2AdvancedSearchState["advancedSearchChoice"]>("auto");
+    const advancedSearchFocus =
+      ref<Search2AdvancedSearchState["advancedSearchFocus"]>("follow");
     const advancedSearchDraftParams = ref<Search2Params>({});
     const advancedSearchLoadingState =
       ref<Search2LoadingState>("uninitialized");
@@ -27,10 +30,15 @@ export const useSearch2StateAdvancedSearch = defineStore(
         : advancedSearchChoice.value,
     );
 
+    const revealAdvancedSearch = (push: Search2AdvancedSearchPush = {}) => {
+      advancedSearchFocus.value = push.advancedSearchFocus ?? "follow";
+      advancedSearchChoice.value = "revealed";
+    };
     const setAdvancedSearchChoice = (
       choice: Search2AdvancedSearchState["advancedSearchChoice"],
     ) => {
-      advancedSearchChoice.value = choice;
+      if (choice === "revealed") revealAdvancedSearch();
+      else advancedSearchChoice.value = choice;
     };
     const setAdvancedSearchDraftParams = (params: Search2Params) => {
       advancedSearchDraftParams.value = params;
@@ -57,11 +65,13 @@ export const useSearch2StateAdvancedSearch = defineStore(
 
     return {
       advancedSearchChoice,
+      advancedSearchFocus,
       advancedSearchDraftParams,
       advancedSearchLoadingState,
       advancedSearchFilterValues,
       advancedSearchStatus,
       setAdvancedSearchChoice,
+      revealAdvancedSearch,
       setAdvancedSearchDraftParams,
       fetchAdvancedSearchFilterValues,
     };
