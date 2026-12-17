@@ -39,4 +39,5 @@ export interface Search2LayoutEmits {
   closeDetails: [];
   toggleAdvancedSearch: [];
   toggleDetails: [];
+  selectDetail: [view: Search2DetailsView];
 }

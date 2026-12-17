@@ -92,6 +92,8 @@ const preview: Preview = {
     options: {
       storySort: {
         order: [
+          "Search2",
+          ["Search2.layout", "games"],
           "Primitives",
           "Forms",
           "Structural",

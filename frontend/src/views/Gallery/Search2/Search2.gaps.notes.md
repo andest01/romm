@@ -1,6 +1,6 @@
 # Search2 gaps
 
-What Search2 still needs before a route can mount it. Taken from the folder on 2026-12-16.
+What Search2 still needs before a route can mount it. Taken from the folder on 2026-12-16; status updated 2026-12-17. The current plan is in `Search2.tasks.notes.md`.
 
 > "i would like to start on other parts of the application, including capturing the parts that we need to fill in that are currently empty inside of the Search2 directory in gallery"
 
@@ -11,23 +11,25 @@ search2.container.vue      wired: state → layout, debounced search        buil
 Search2.layout.vue         areas, waypoints, back table, panels           built
 state/                     query, advancedSearch, games, details, source  built
   └─ areas, today filled only by story harnesses:
-     query/                query.container.vue                            EMPTY
-     advanced-search/      advanced-search.container.vue                  EMPTY
+     query/                query.container.vue                            EMPTY (task S3)
+     advanced-search/      advanced-search.container.vue                  built
      games/                games.vue (switcher)                           built
-                           games.container.vue                            EMPTY
+                           games.container.vue                            built
                            games.state.vue                                EMPTY
-                           grid/grid.vue, grid.stories.vue                EMPTY
-                           table/table.vue, table.stories.vue             EMPTY
-                           tile/                                          MISSING
+                           grid/grid.vue + stories                        built
+                           table/table.vue + cells + stories              built
+                           tile/tile.vue + stories                        built
      details/              details.ts (view names)                        built
-                           game-details/spec.md                           one line
-                           collection-details/spec.md                     one line
+                           game-details/ container + stories              built (task P2 cuts it down)
+                           collection-details/ container + stories        built (task P3 cuts it down)
 router                     no route mounts Search2                        MISSING
 ```
 
-Every area works today only in `search2.container.stories.ts`, through `HarnessQuery`, `HarnessAdvancedSearch`, `HarnessGrid`, `HarnessGames`, `HarnessGameDetails` and `HarnessCollectionDetails`. Each harness shows what its real container must do.
+The query area still works only through `HarnessQuery` in `search2.container.stories.ts`. The other areas have real containers with their own stories.
 
 ## The gaps
+
+As of 2026-12-17, gaps 2 to 5 and 7 to 9 are built. Gaps 1, 6 and 10 remain. Rows 3, 8 and 9 still name `activeRomId`, `activeRom` and `selectedRomIds`; task F1 replaces them with the selection model.
 
 | #   | Gap                | File                                            | Reads / writes                                              | Starts from                                   |
 | --- | ------------------ | ----------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------- |

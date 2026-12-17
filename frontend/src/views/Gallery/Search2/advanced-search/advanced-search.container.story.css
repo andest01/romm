@@ -1,0 +1,20 @@
+.advanced-search-story {
+  display: grid;
+  grid-template-columns: 360px auto;
+  align-items: start;
+  gap: var(--r-space-4);
+  height: 100vh;
+  color: var(--r-color-fg);
+  background: var(--r-color-bg);
+}
+
+.advanced-search-story__panel {
+  height: 100vh;
+  border-inline-end: 1px solid var(--r-color-border);
+}
+
+.advanced-search-story__total {
+  margin: 0;
+  padding: var(--r-space-3);
+  font-variant-numeric: tabular-nums;
+}

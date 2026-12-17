@@ -1,0 +1,10 @@
+.game-details-story {
+  display: grid;
+  grid-template-columns: 360px;
+  height: 100vh;
+  color: var(--r-color-fg);
+  background: var(--r-color-bg);
+}
+.game-details-story__panel {
+  border-inline-end: 1px solid var(--r-color-border);
+}

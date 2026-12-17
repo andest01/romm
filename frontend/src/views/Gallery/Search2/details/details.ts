@@ -4,3 +4,22 @@ export const SEARCH2_DETAILS_VIEWS = [
   "gameDetails",
   "collectionDetails",
 ] as const satisfies readonly Search2DetailsView[];
+
+export interface Search2DetailsViewOption {
+  readonly id: Search2DetailsView;
+  readonly icon: `mdi-${string}`;
+  readonly labelKey: string;
+}
+
+export const SEARCH2_DETAILS_VIEW_OPTIONS = {
+  gameDetails: {
+    id: "gameDetails",
+    icon: "mdi-information-outline",
+    labelKey: "common.details",
+  },
+  collectionDetails: {
+    id: "collectionDetails",
+    icon: "mdi-bookmark-multiple-outline",
+    labelKey: "common.collections",
+  },
+} as const satisfies Record<Search2DetailsView, Search2DetailsViewOption>;

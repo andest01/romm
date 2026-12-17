@@ -3,6 +3,7 @@ import {
   SEARCH2_LAYOUT_VIEW_WAYPOINT_ATTRS,
   search2LayoutView,
   search2LayoutViewDetailsHidden,
+  search2LayoutViewDetailsSwap,
 } from "./Search2.layout.view";
 import {
   SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED,
@@ -77,6 +78,19 @@ describe("search2LayoutViewDetailsHidden", () => {
       gameDetails: false,
       collectionDetails: true,
     });
+  });
+});
+
+describe("search2LayoutViewDetailsSwap", () => {
+  it("lists every details view in order and marks the selected one", () => {
+    expect(
+      search2LayoutViewDetailsSwap("collectionDetails").map(
+        ({ id, active }) => [id, active],
+      ),
+    ).toEqual([
+      ["gameDetails", false],
+      ["collectionDetails", true],
+    ]);
   });
 });
 

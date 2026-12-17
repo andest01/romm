@@ -1,3 +1,7 @@
+import type { Platform } from "@/stores/platforms";
+import { platformFixture } from "@/utils/platform.fixtures";
+import { search2FixturesDetails } from "@/views/Gallery/Search2/Search2.fixtures.details";
+import type { Search2Params } from "@/views/Gallery/Search2/Search2.interface";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
 import {
   SEARCH2_STATE_SOURCE_WINDOW_SIZE,
@@ -10,6 +14,23 @@ export const SEARCH2_FIXTURES_PLATFORMS = [
   "Game Boy Advance",
   "Mega Drive",
 ] as const;
+
+const SEARCH2_FIXTURES_PLATFORM_SLUGS = [
+  "n64",
+  "psx",
+  "gba",
+  "genesis-slash-megadrive",
+] as const;
+
+export const SEARCH2_FIXTURES_PLATFORM_MODELS: readonly Platform[] =
+  SEARCH2_FIXTURES_PLATFORMS.map((name, index) =>
+    platformFixture({
+      id: index + 1,
+      name,
+      slug: SEARCH2_FIXTURES_PLATFORM_SLUGS[index] ?? "platform",
+      rom_count: 450,
+    }),
+  );
 
 const SEARCH2_FIXTURES_TITLES = [
   "Star Courier",
@@ -75,6 +96,7 @@ export function search2FixturesRom(
     name,
     fs_name_no_tags: name,
     platform_id: platformIndex + 1,
+    platform_slug: SEARCH2_FIXTURES_PLATFORM_SLUGS[platformIndex] ?? "platform",
     platform_display_name:
       SEARCH2_FIXTURES_PLATFORMS[platformIndex] ??
       SEARCH2_FIXTURES_PLATFORMS[0],
@@ -90,7 +112,9 @@ export const SEARCH2_FIXTURES_ROMS: readonly Search2RomModel[] =
     SEARCH2_FIXTURES_SERIES.flatMap((series) =>
       SEARCH2_FIXTURES_TITLES.map((title) => `${edition}${series}${title}`),
     ),
-  ).map((name, index) => search2FixturesRom(index + 1, name));
+  ).map((name, index) =>
+    search2FixturesDetails(search2FixturesRom(index + 1, name)),
+  );
 
 const SEARCH2_FIXTURES_BY_ID = new Map(
   SEARCH2_FIXTURES_ROMS.map((rom) => [rom.id, rom]),
@@ -110,17 +134,62 @@ function search2FixturesAfter<T>(
   });
 }
 
+function search2FixturesMatchesList(
+  values: readonly string[],
+  wanted: readonly string[] | null | undefined,
+  logic: string | null | undefined,
+): boolean {
+  if (!wanted || wanted.length === 0) return true;
+  if (logic === "all") return wanted.every((w) => values.includes(w));
+  if (logic === "none") return !wanted.some((w) => values.includes(w));
+  return wanted.some((w) => values.includes(w));
+}
+
+export function search2FixturesMatches(
+  rom: Search2RomModel,
+  params: Search2Params,
+): boolean {
+  const text = params.searchTerm?.trim().toLowerCase() ?? "";
+  const platformIds = params.platformIds ?? [];
+  const onPlatform =
+    platformIds.length === 0 ||
+    platformIds.includes(rom.platform_id) !==
+      (params.platformsLogic === "none");
+  return (
+    (text === "" || (rom.name ?? "").toLowerCase().includes(text)) &&
+    onPlatform &&
+    search2FixturesMatchesList(
+      rom.regions ?? [],
+      params.selectedRegions,
+      params.regionsLogic,
+    )
+  );
+}
+
 export function search2FixturesSource(
   delayMs = 150,
   count = SEARCH2_FIXTURES_ROMS.length,
 ): Search2StateSource {
   const pool = SEARCH2_FIXTURES_ROMS.slice(0, count);
   return {
+    filterValues: (params, signal) =>
+      search2FixturesAfter(delayMs, signal, () => {
+        const scoped = pool.filter((rom) =>
+          search2FixturesMatches(rom, {
+            searchTerm: params.searchTerm ?? null,
+            platformIds: params.platformIds ?? null,
+            platformsLogic: params.platformsLogic ?? null,
+          }),
+        );
+        return {
+          regions: [...new Set(scoped.flatMap((rom) => rom.regions ?? []))],
+          platforms: [...new Set(scoped.map((rom) => rom.platform_id))],
+        };
+      }),
     search: (params, signal) =>
       search2FixturesAfter(delayMs, signal, () => {
-        const text = params.searchTerm?.trim().toLowerCase() ?? "";
-        const matches = pool.filter(
-          (rom) => text === "" || (rom.name ?? "").toLowerCase().includes(text),
+        const matches = pool.filter((rom) =>
+          search2FixturesMatches(rom, params),
         );
         return {
           total: matches.length,

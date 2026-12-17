@@ -1,4 +1,5 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { SEARCH2_COLLECTION_DETAILS_A11Y_PARAMETERS } from "@/views/Gallery/Search2/details/collection-details/collection-details.a11y";
 import * as Container from "./search2.container.stories";
 
 type Story = typeof Container.Container;
@@ -8,6 +9,10 @@ const meta: typeof Container.default = {
   title: "Search2/search2.container/test/Container",
   args: { delayMs: 20, count: 1800 },
   globals: { input: "live", viewport: { value: "steamDeck" } },
+  parameters: {
+    ...Container.default.parameters,
+    ...SEARCH2_COLLECTION_DETAILS_A11Y_PARAMETERS,
+  },
 };
 
 export default meta;
@@ -61,9 +66,49 @@ export const Harness: Story = {
       );
       await waitFor(() =>
         expect(
-          canvas.getByRole("article", { name: "Game details" }),
-        ).toHaveTextContent("Moss Knight"),
+          canvas.getByRole("heading", { level: 2, name: "Moss Knight" }),
+        ).toBeVisible(),
       );
+    });
+
+    await step("The header swaps to collections and back", async () => {
+      const details = canvas.getByRole("complementary", { name: "Details" });
+      const panel = within(details);
+      await userEvent.click(panel.getByRole("button", { name: "Collections" }));
+      await userEvent.click(
+        panel.getByRole("combobox", { name: "Collection" }),
+      );
+      await userEvent.click(
+        await within(document.body).findByRole("option", { name: "Backlog" }),
+      );
+      const backlog = await panel.findByRole("button", { name: /Backlog/ });
+      await expect(backlog).toHaveAttribute("aria-pressed", "false");
+
+      await userEvent.click(backlog);
+      await waitFor(() =>
+        expect(panel.getByRole("button", { name: /Backlog/ })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        ),
+      );
+
+      await userEvent.click(
+        await panel.findByRole("checkbox", { name: /Moss Knight/ }),
+      );
+      await userEvent.click(panel.getByRole("button", { name: "Remove" }));
+      await waitFor(() =>
+        expect(
+          panel.queryByRole("checkbox", { name: /Moss Knight/ }),
+        ).toBeNull(),
+      );
+      await expect(
+        panel.getByRole("button", { name: /Backlog/ }),
+      ).toHaveAttribute("aria-pressed", "false");
+
+      await userEvent.click(panel.getByRole("button", { name: "Details" }));
+      await expect(
+        panel.getByRole("heading", { level: 2, name: "Moss Knight" }),
+      ).toBeVisible();
     });
 
     await step("Escape walks the layout's back ladder", async () => {

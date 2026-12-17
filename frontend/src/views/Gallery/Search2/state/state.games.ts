@@ -166,6 +166,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
 
   return {
     ...selection,
+    source,
     gamesDisplay,
     gamesLoadingState,
     gamesError,

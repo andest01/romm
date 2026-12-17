@@ -30,6 +30,7 @@ function fakeSource() {
       new Promise((resolve, reject) =>
         windows.push({ resolve, reject, signal, ids }),
       ),
+    filterValues: () => Promise.resolve({}),
   };
   return { source, searches, windows };
 }

@@ -46,5 +46,6 @@ useSearch2ContainerSearch(search2);
       search2.details.setDetailsStatus(opposite(search2.details.detailsStatus))
     "
     @close-details="search2.details.setDetailsStatus('hidden')"
+    @select-detail="search2.details.selectDetail($event)"
   />
 </template>

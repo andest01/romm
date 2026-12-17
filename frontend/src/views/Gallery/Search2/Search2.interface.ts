@@ -1,5 +1,13 @@
 import type { CustomLimitOffsetPage_SimpleRomSchema_ as GetRomsResponse } from "@/__generated__/models/CustomLimitOffsetPage_SimpleRomSchema_";
+import type { RomFiltersDict } from "@/__generated__/models/RomFiltersDict";
+import type { ManageCollectionsDialogMembership } from "@/components/Dialogs/ManageCollectionsDialog.membership";
 import type { GetRomsParams } from "@/services/api/rom";
+import type {
+  Search2CollectionModel,
+  Search2CollectionModelSelected,
+  Search2CollectionModelSmart,
+  Search2CollectionModelTarget,
+} from "@/views/Gallery/Search2/Search2.collectionModel";
 import type {
   Search2LayoutStatus,
   Search2LayoutProps,
@@ -7,6 +15,11 @@ import type {
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
 import type { Search2DetailsView } from "@/views/Gallery/Search2/details/details";
 import type { Search2GamesDisplay } from "@/views/Gallery/Search2/games/games";
+import type {
+  Search2StateCollectionsSource,
+  Search2StateCollectionsSourceRomIds,
+} from "@/views/Gallery/Search2/state/state.collections.source";
+import type { Search2StateSource } from "@/views/Gallery/Search2/state/state.source";
 
 export type Search2Params = Omit<GetRomsParams, "signal">;
 
@@ -44,6 +57,7 @@ export interface Search2AdvancedSearchState {
   advancedSearchChoice: Search2LayoutStatus | "auto";
   advancedSearchDraftParams: Search2Params;
   advancedSearchLoadingState: Search2LoadingState;
+  advancedSearchFilterValues: Partial<RomFiltersDict>;
 }
 
 export interface Search2GamesState<TRomModel extends Search2RomModel> {
@@ -56,11 +70,20 @@ export interface Search2GamesState<TRomModel extends Search2RomModel> {
   selectedRomIds: ReadonlySet<TRomModel["id"]>;
 }
 
+export interface Search2CollectionsState {
+  collections: readonly Search2CollectionModel[];
+  smartCollections: readonly Search2CollectionModelSmart[];
+  selectedCollection: Search2CollectionModelTarget | null;
+  collectionsLoadingState: Search2LoadingState;
+  pendingCollectionIds: ReadonlySet<Search2CollectionModel["id"]>;
+}
+
 export interface Search2State<TRomModel extends Search2RomModel> {
   query: Search2QueryState;
   advancedSearch: Search2AdvancedSearchState;
   games: Search2GamesState<TRomModel>;
   details: Search2DetailsState;
+  collections: Search2CollectionsState;
 }
 
 export interface Search2Summary
@@ -87,9 +110,14 @@ export interface Search2AdvancedSearchActions {
     choice: Search2AdvancedSearchState["advancedSearchChoice"],
   ): void;
   setAdvancedSearchDraftParams(params: Search2Params): void;
+  fetchAdvancedSearchFilterValues(
+    source: Search2StateSource,
+    params: Search2Params,
+  ): Promise<void>;
 }
 
 export interface Search2GamesGetters<TRomModel extends Search2RomModel> {
+  readonly source: Search2StateSource;
   readonly hasResults: boolean;
   readonly activeRom: TRomModel | null;
   romAt(position: Search2Position): TRomModel | null;
@@ -124,6 +152,36 @@ export interface Search2DetailsActions {
   selectDetail(view: Search2DetailsView): void;
 }
 
+export type Search2CollectionsToggleResult =
+  "added" | "removed" | "addFailed" | "removeFailed" | "skipped";
+
+export type Search2CollectionsCreateResult =
+  | { status: "created"; collection: Search2CollectionModel }
+  | { status: "exists" }
+  | { status: "failed" };
+
+export interface Search2CollectionsGetters {
+  readonly selected: Search2CollectionModelSelected | null;
+  membershipOf(
+    collection: Pick<Search2CollectionModel, "id" | "rom_ids">,
+    romIds: Search2StateCollectionsSourceRomIds,
+  ): ManageCollectionsDialogMembership;
+}
+
+export interface Search2CollectionsActions {
+  setSource(source: Search2StateCollectionsSource): void;
+  selectCollection(target: Search2CollectionModelTarget | null): void;
+  fetchCollections(): Promise<void>;
+  toggleCollectionRoms(
+    id: Search2CollectionModel["id"],
+    romIds: Search2StateCollectionsSourceRomIds,
+  ): Promise<Search2CollectionsToggleResult>;
+  createCollection(
+    name: string,
+    isPublic: boolean,
+  ): Promise<Search2CollectionsCreateResult>;
+}
+
 export interface Search2Store<TRomModel extends Search2RomModel> {
   query: Search2QueryState & Search2QueryActions;
   advancedSearch: Search2AdvancedSearchState &
@@ -133,6 +191,9 @@ export interface Search2Store<TRomModel extends Search2RomModel> {
     Search2GamesGetters<TRomModel> &
     Search2GamesActions<TRomModel>;
   details: Search2DetailsState & Search2DetailsActions;
+  collections: Search2CollectionsState &
+    Search2CollectionsGetters &
+    Search2CollectionsActions;
   readonly summary: Search2Summary;
   openGame(id: TRomModel["id"]): void;
 }

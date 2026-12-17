@@ -9,7 +9,12 @@ import {
   type Search2NavigationMatrix,
   search2NavigationMatrixFor,
 } from "@/views/Gallery/Search2/Search2.navigation";
-import type { Search2DetailsView } from "@/views/Gallery/Search2/details/details";
+import {
+  SEARCH2_DETAILS_VIEW_OPTIONS,
+  SEARCH2_DETAILS_VIEWS,
+  type Search2DetailsView,
+  type Search2DetailsViewOption,
+} from "@/views/Gallery/Search2/details/details";
 import { WAYPOINTS_KEYSHORTCUTS } from "@/waypoints/waypoints.engine";
 import { WAYPOINTS_ATTRIBUTE } from "@/waypoints/waypoints.matrix";
 
@@ -108,6 +113,19 @@ export function search2LayoutView(
       detailsRevealed,
     }),
   };
+}
+
+export interface Search2LayoutViewDetailsSwapItem extends Search2DetailsViewOption {
+  readonly active: boolean;
+}
+
+export function search2LayoutViewDetailsSwap(
+  selected: Search2DetailsView,
+): readonly Search2LayoutViewDetailsSwapItem[] {
+  return SEARCH2_DETAILS_VIEWS.map((id) => ({
+    ...SEARCH2_DETAILS_VIEW_OPTIONS[id],
+    active: id === selected,
+  }));
 }
 
 export function search2LayoutViewDetailsHidden(

@@ -1,14 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { computed, defineComponent, markRaw, watch } from "vue";
 import { useSpatialNav } from "@/composables/useSpatialNav";
-import { RButton, RCheckbox, RTextField } from "@/lib";
-import { search2FixturesSource } from "./Search2.fixtures";
+import { RButton, RTextField } from "@/lib";
+import storePlatforms from "@/stores/platforms";
+import {
+  SEARCH2_FIXTURES_PLATFORM_MODELS,
+  search2FixturesSource,
+} from "./Search2.fixtures";
+import { search2FixturesCollectionsSource } from "./Search2.fixtures.collections";
 import { useSearch2State } from "./Search2.state";
+import Search2AdvancedSearchContainer from "./advanced-search/advanced-search.container.vue";
+import Search2CollectionDetailsContainer from "./details/collection-details/collection-details.container.vue";
+import Search2GameDetailsContainer from "./details/game-details/game-details.container.vue";
 import Search2GamesContainer from "./games/games.container.vue";
 import Search2Container from "./search2.container.vue";
+import { useSearch2StateCollections } from "./state/state.collections";
 import { useSearch2StateGames } from "./state/state.games";
-
-const HARNESS_REGIONS = ["USA", "Europe", "Japan"] as const;
 
 const HarnessQuery = markRaw(
   defineComponent({
@@ -61,116 +68,11 @@ const HarnessQuery = markRaw(
   }),
 );
 
-const HarnessAdvancedSearch = markRaw(
-  defineComponent({
-    name: "HarnessAdvancedSearch",
-    components: { RButton, RCheckbox },
-    setup() {
-      const search2 = useSearch2State();
-      const regions = computed(
-        () =>
-          search2.advancedSearch.advancedSearchDraftParams.selectedRegions ??
-          [],
-      );
-      const toggleRegion = (region: string) => {
-        const next = regions.value.includes(region)
-          ? regions.value.filter((r) => r !== region)
-          : [...regions.value, region];
-        search2.advancedSearch.setAdvancedSearchDraftParams({
-          ...search2.advancedSearch.advancedSearchDraftParams,
-          selectedRegions: next.length > 0 ? next : null,
-        });
-      };
-      const clear = () =>
-        search2.advancedSearch.setAdvancedSearchDraftParams({});
-      return { regions, toggleRegion, clear, all: HARNESS_REGIONS };
-    },
-    template: `
-      <div class="harness-filters">
-        <fieldset class="harness-filters__group">
-          <legend>Regions</legend>
-          <RCheckbox
-            v-for="region in all"
-            :key="region"
-            :label="region"
-            :model-value="regions.includes(region)"
-            hide-details
-            @update:model-value="toggleRegion(region)"
-          />
-        </fieldset>
-        <RButton variant="text" :disabled="regions.length === 0" @click="clear">Clear filters</RButton>
-      </div>
-    `,
-  }),
-);
-
-const HarnessGameDetails = markRaw(
-  defineComponent({
-    name: "HarnessGameDetails",
-    components: { RButton },
-    setup() {
-      const search2 = useSearch2State();
-      const addToCollection = () => {
-        const rom = search2.games.activeRom;
-        if (!rom) return;
-        search2.games.setSelected(rom.id, true);
-        search2.details.selectDetail("collectionDetails");
-      };
-      return { search2, addToCollection };
-    },
-    template: `
-      <article class="harness-details" aria-label="Game details">
-        <template v-if="search2.games.activeRom">
-          <h2 class="harness-details__title">{{ search2.games.activeRom.name }}</h2>
-          <dl class="harness-details__facts">
-            <dt>Platform</dt><dd>{{ search2.games.activeRom.platform_display_name }}</dd>
-            <dt>Regions</dt><dd>{{ search2.games.activeRom.regions?.join(", ") }}</dd>
-          </dl>
-          <div class="harness-details__actions">
-            <RButton prepend-icon="mdi-play">Play</RButton>
-            <RButton variant="text" prepend-icon="mdi-bookmark-plus-outline" @click="addToCollection">Add to collection</RButton>
-          </div>
-        </template>
-        <p v-else>Pick a game to see its details.</p>
-      </article>
-    `,
-  }),
-);
-
-const HarnessCollectionDetails = markRaw(
-  defineComponent({
-    name: "HarnessCollectionDetails",
-    components: { RButton },
-    setup() {
-      const search2 = useSearch2State();
-      return { search2 };
-    },
-    template: `
-      <article class="harness-details" aria-label="Collection details">
-        <h2 class="harness-details__title">{{ search2.games.selectedRomIds.size }} selected</h2>
-        <div class="harness-details__actions">
-          <RButton variant="text" prepend-icon="mdi-arrow-left" @click="search2.details.selectDetail('gameDetails')">Back to game</RButton>
-          <RButton @click="search2.details.setDetailsStatus('hidden')">Done</RButton>
-        </div>
-      </article>
-    `,
-  }),
-);
-
 const HARNESS_STYLES = `
   .harness-query { display: flex; align-items: center; gap: var(--r-space-2); padding: var(--r-space-2) var(--r-row-pad); }
   .harness-query > :first-child { flex: 1; min-width: 0; }
   .harness-query__displays { display: flex; gap: var(--r-space-1); }
   .harness-query__count { color: var(--r-color-fg-secondary); white-space: nowrap; }
-  .harness-filters { display: grid; align-content: start; gap: var(--r-space-3); padding: var(--r-space-3); }
-  .harness-filters__group { display: grid; gap: var(--r-space-1); margin: 0; padding: 0; border: 0; }
-  .harness-filters__group legend { padding: 0; margin-block-end: var(--r-space-2); font-weight: 600; }
-  .harness-details { display: grid; align-content: start; gap: var(--r-space-3); padding: var(--r-space-4); color: var(--r-color-fg); }
-  .harness-details__title { margin: 0; font-size: 1.25rem; }
-  .harness-details__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--r-space-1) var(--r-space-3); margin: 0; }
-  .harness-details__facts dt { color: var(--r-color-fg-secondary); }
-  .harness-details__facts dd { margin: 0; }
-  .harness-details__actions { display: flex; flex-wrap: wrap; gap: var(--r-space-2); }
 `;
 
 interface Search2ContainerHarnessArgs {
@@ -190,7 +92,7 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
     docs: {
       description: {
         component:
-          "The real container and the real Search2 stores, fed by an in-memory source instead of the rom API. The areas are placeholders that read the stores the way the real parts will.",
+          "The real container and the real Search2 stores, fed by in-memory sources instead of the rom and collection APIs. The query bar is still a placeholder; advanced search, games and both details views are the real containers.",
       },
     },
   },
@@ -200,8 +102,12 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
       useSpatialNav().install();
       const search2 = useSearch2State();
       const games = useSearch2StateGames();
+      storePlatforms().set([...SEARCH2_FIXTURES_PLATFORM_MODELS]);
       games.setGamesDisplay("tile");
       games.setSource(search2FixturesSource(args.delayMs, args.count));
+      useSearch2StateCollections().setSource(
+        search2FixturesCollectionsSource(args.delayMs),
+      );
       watch(
         () => [args.delayMs, args.count] as const,
         ([delayMs, count]) => {
@@ -213,11 +119,11 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
       return {
         areas: {
           query: HarnessQuery,
-          advancedSearch: HarnessAdvancedSearch,
+          advancedSearch: Search2AdvancedSearchContainer,
           games: Search2GamesContainer,
           details: {
-            gameDetails: HarnessGameDetails,
-            collectionDetails: HarnessCollectionDetails,
+            gameDetails: Search2GameDetailsContainer,
+            collectionDetails: Search2CollectionDetailsContainer,
           },
         },
         styles: HARNESS_STYLES,

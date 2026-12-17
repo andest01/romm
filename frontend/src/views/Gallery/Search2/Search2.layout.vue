@@ -15,9 +15,13 @@ import {
   SEARCH2_LAYOUT_VIEW_WAYPOINT_ATTRS,
   search2LayoutView,
   search2LayoutViewDetailsHidden,
+  search2LayoutViewDetailsSwap,
 } from "@/views/Gallery/Search2/Search2.layout.view";
 import { useSearch2Panels } from "@/views/Gallery/Search2/Search2.panels";
-import { SEARCH2_DETAILS_VIEWS } from "@/views/Gallery/Search2/details/details";
+import {
+  SEARCH2_DETAILS_VIEWS,
+  type Search2DetailsView,
+} from "@/views/Gallery/Search2/details/details";
 import { useWaypoints } from "@/waypoints/waypoints.engine";
 import { useWaypointsFeel } from "@/waypoints/waypoints.feel";
 import { WAYPOINTS_ZONE_ATTRIBUTE } from "@/waypoints/waypoints.matrix";
@@ -43,6 +47,9 @@ const view = computed(() =>
 const detailsHidden = computed(() =>
   search2LayoutViewDetailsHidden(props.selectedDetail),
 );
+const detailsSwap = computed(() =>
+  search2LayoutViewDetailsSwap(props.selectedDetail),
+);
 const waypointAttrs = SEARCH2_LAYOUT_VIEW_WAYPOINT_ATTRS;
 const matrix = computed(() => view.value.matrix);
 const advancedSearchRevealed = computed(
@@ -52,6 +59,7 @@ const detailsRevealed = computed(() => view.value.detailsRevealed);
 
 const closeAdvancedSearch = () => emit("closeAdvancedSearch");
 const closeDetails = () => emit("closeDetails");
+const selectDetail = (view: Search2DetailsView) => emit("selectDetail", view);
 
 const waypoints = useWaypoints<Search2Waypoint>(root, matrix, {
   order: SEARCH2_WAYPOINTS,
@@ -152,6 +160,20 @@ useSearch2Panels(root, waypoints, {
         class="search2-layout__panel-header"
         :[WAYPOINTS_ZONE_ATTRIBUTE]="'chrome'"
       >
+        <div role="group" class="search2-layout__panel-swap">
+          <RButton
+            v-for="option in detailsSwap"
+            :key="option.id"
+            :prepend-icon="option.icon"
+            variant="text"
+            size="small"
+            :active="option.active"
+            :aria-pressed="option.active"
+            @click="selectDetail(option.id)"
+          >
+            {{ t(option.labelKey) }}
+          </RButton>
+        </div>
         <RButton
           icon="mdi-close"
           variant="text"
