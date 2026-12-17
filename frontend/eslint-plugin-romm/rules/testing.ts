@@ -1,3 +1,4 @@
+import { vueTsConfigs } from "@vue/eslint-config-typescript";
 import type { Linter } from "eslint";
 import { RuleTester } from "eslint";
 import vue from "eslint-plugin-vue";
@@ -9,9 +10,26 @@ const vueParser = vue.configs["flat/base"]
 if (!vueParser)
   throw new Error("eslint-plugin-vue no longer exposes its parser");
 
+const tsParser = [vueTsConfigs.base]
+  .flat()
+  .map((config) => config.languageOptions?.parser)
+  .find(Boolean);
+
+if (!tsParser)
+  throw new Error("@vue/eslint-config-typescript no longer exposes its parser");
+
 export const ruleTester = new RuleTester({
   languageOptions: {
     parser: vueParser,
+    ecmaVersion: 2022,
+    sourceType: "module",
+  },
+});
+
+export const tsRuleTester = new RuleTester({
+  languageOptions: {
+    parser: vueParser,
+    parserOptions: { parser: tsParser },
     ecmaVersion: 2022,
     sourceType: "module",
   },

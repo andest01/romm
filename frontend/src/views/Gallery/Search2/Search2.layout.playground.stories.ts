@@ -21,7 +21,7 @@ import {
 import type { Search2GamesState } from "./Search2.interface";
 import type { Search2LayoutStatus } from "./Search2.layout";
 import Search2Layout from "./Search2.layout.vue";
-import type { Search2RomModel } from "./Search2.romModel";
+import { type Search2RomModel, search2RomModelTitle } from "./Search2.romModel";
 import type { Search2DetailsView } from "./details/details";
 import Search2Games from "./games/games.vue";
 
@@ -69,7 +69,7 @@ const coverStyle = (id: Search2PlaygroundRomId) => ({
   background: `color-mix(in srgb, var(${COVER_TONES[id % COVER_TONES.length]}) 35%, var(--r-color-bg))`,
 });
 
-const romLabel = (rom: Search2RomModel) => rom.name ?? `Game ${rom.id}`;
+const romLabel = search2RomModelTitle;
 
 function usePlayground(): Search2Playground {
   const playground = inject(SEARCH2_PLAYGROUND);
@@ -100,7 +100,7 @@ function createPlayground(
       (rom) =>
         (text === "" || romLabel(rom).toLowerCase().includes(text)) &&
         (state.platforms.size === 0 ||
-          state.platforms.has(rom.platform_display_name ?? "")),
+          state.platforms.has(rom.platform_display_name)),
     );
   });
 

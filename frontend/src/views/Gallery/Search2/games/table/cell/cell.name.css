@@ -1,0 +1,9 @@
+.search2-games-table-cell-name {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--r-font-size-md);
+  font-weight: var(--r-font-weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

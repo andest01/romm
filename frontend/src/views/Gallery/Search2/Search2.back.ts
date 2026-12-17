@@ -18,6 +18,24 @@ export interface Search2BackOptions {
   clearQuery: () => void;
 }
 
+function search2BackSearchField(
+  waypoints: Waypoints<Search2Waypoint>,
+): HTMLInputElement | HTMLTextAreaElement | null {
+  const query = waypoints.elementOf("query");
+  if (!query) return null;
+  return (
+    Array.from(query.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
+      isTextField,
+    ) ?? null
+  );
+}
+
+function search2BackToQuery(waypoints: Waypoints<Search2Waypoint>): void {
+  const field = search2BackSearchField(waypoints);
+  if (field) focusFromInput(field);
+  else waypoints.enter("query", { remembered: false });
+}
+
 export function useSearch2Back(
   root: Readonly<Ref<HTMLElement | null>>,
   waypoints: Waypoints<Search2Waypoint>,
@@ -28,20 +46,12 @@ export function useSearch2Back(
     clearQuery,
   }: Search2BackOptions,
 ): void {
-  function searchField(): HTMLInputElement | HTMLTextAreaElement | null {
-    const query = waypoints.elementOf("query");
-    if (!query) return null;
-    for (const el of query.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)) {
-      if (isTextField(el)) return el;
-    }
-    return null;
-  }
-
   useWaypointsBack(root, waypoints, {
     stepFor: (active, waypoint) => {
       const step = search2NavigationBackStep({
         waypoint,
-        inSearchField: active !== null && active === searchField(),
+        inSearchField:
+          active !== null && active === search2BackSearchField(waypoints),
         queryText: queryText(),
         lastStep: SEARCH2_NAVIGATION_LAST_STEP,
       });
@@ -51,12 +61,8 @@ export function useSearch2Back(
       closeAdvancedSearch,
       closeDetails,
       clearQuery,
-      toQuery: () => {
-        const field = searchField();
-        if (field) focusFromInput(field);
-        else waypoints.enter("query", { remembered: false });
-      },
-      stay: () => {},
+      toQuery: () => search2BackToQuery(waypoints),
+      stay: () => undefined,
     } satisfies Record<Exclude<Search2NavigationBackStep, "leave">, () => void>,
   });
 }

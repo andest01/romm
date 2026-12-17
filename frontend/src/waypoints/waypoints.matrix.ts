@@ -7,6 +7,8 @@ export type WaypointsMatrix<W extends string> = readonly (readonly W[])[];
 
 export const WAYPOINTS_ATTRIBUTE = "data-waypoint";
 
+export const WAYPOINTS_ROOT_ATTRIBUTE = "data-waypoints-root";
+
 export const WAYPOINTS_ZONE_ATTRIBUTE = "data-waypoint-zone";
 
 const WAYPOINTS_STEPS = {
@@ -24,38 +26,55 @@ export function waypointsOrder<W extends string>(
   return order.filter((waypoint) => present.has(waypoint));
 }
 
+interface WaypointsWalk<W extends string> {
+  readonly matrix: WaypointsMatrix<W>;
+  readonly from: W;
+  readonly step: readonly [number, number];
+}
+
+function waypointsBeyond<W extends string>(
+  walk: WaypointsWalk<W>,
+  row: number,
+  column: number,
+): W | undefined {
+  const at = walk.matrix[row]?.[column];
+  return at === walk.from
+    ? waypointsBeyond(walk, row + walk.step[0], column + walk.step[1])
+    : at;
+}
+
 export function waypointsNeighbors<W extends string>(
   matrix: WaypointsMatrix<W>,
   from: W,
   direction: WaypointsDirection,
 ): W[] {
-  const [rowStep, columnStep] = WAYPOINTS_STEPS[direction];
-  const found: W[] = [];
-  matrix.forEach((row, rowIndex) =>
-    row.forEach((waypoint, columnIndex) => {
-      if (waypoint !== from) return;
-      let r = rowIndex + rowStep;
-      let c = columnIndex + columnStep;
-      while (matrix[r]?.[c] === from) {
-        r += rowStep;
-        c += columnStep;
-      }
-      const next = matrix[r]?.[c];
-      if (next && !found.includes(next)) found.push(next);
-    }),
+  const step = WAYPOINTS_STEPS[direction];
+  const walk = { matrix, from, step };
+  const beyond = matrix.flatMap((row, rowIndex) =>
+    row.flatMap((waypoint, columnIndex) =>
+      waypoint === from
+        ? [waypointsBeyond(walk, rowIndex + step[0], columnIndex + step[1])]
+        : [],
+    ),
   );
-  return found;
+  return [...new Set(beyond.filter((next): next is W => next !== undefined))];
+}
+
+export function waypointsPrefer<W extends string>(
+  neighbors: readonly W[],
+  cameFrom: W | null,
+): W | null {
+  return cameFrom !== null && neighbors.includes(cameFrom)
+    ? cameFrom
+    : (neighbors[0] ?? null);
 }
 
 export function waypointsNeighbor<W extends string>(
   matrix: WaypointsMatrix<W>,
   from: W,
   direction: WaypointsDirection,
-  cameFrom: W | null = null,
 ): W | null {
-  const neighbors = waypointsNeighbors(matrix, from, direction);
-  if (cameFrom && neighbors.includes(cameFrom)) return cameFrom;
-  return neighbors[0] ?? null;
+  return waypointsPrefer(waypointsNeighbors(matrix, from, direction), null);
 }
 
 export const WAYPOINTS_ZONE_MATRIX = [

@@ -1,0 +1,12 @@
+.search2-games-table-game {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 48px;
+  padding: var(--r-space-1) var(--r-space-2);
+}
+
+.search2-games-table-game__cell {
+  min-width: 0;
+}

@@ -34,7 +34,7 @@ const section = (label: string, token: string) =>
 
 const frameElement = (area: HTMLElement) => {
   const next = area.nextElementSibling;
-  if (!next?.classList.contains("search2-layout__frame")) {
+  if (next?.classList.contains("search2-layout__frame") !== true) {
     throw new Error("the area has no frame beside it");
   }
   return next;
@@ -403,7 +403,9 @@ export const TriggersFollowReadingDirection: Story = {
   args: { advancedSearchStatus: "hidden", detailsStatus: "hidden" },
   globals: { viewport: { value: "steamDeck" } },
   decorators: [
-    () => ({ template: `<div dir="rtl" style="height:100vh"><story /></div>` }),
+    (): { template: string } => ({
+      template: `<div dir="rtl" style="height:100vh"><story /></div>`,
+    }),
   ],
   play: triggersPlay("Details", "Advanced search"),
 };

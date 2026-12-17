@@ -1,0 +1,65 @@
+.engine-alignment {
+  box-sizing: border-box;
+  padding: var(--r-space-5);
+  color: var(--r-color-fg);
+  background: var(--r-color-bg);
+  font-size: 15px;
+}
+
+.engine-alignment p {
+  max-width: 70ch;
+  margin: 0 0 var(--r-space-4);
+  color: var(--r-color-fg-secondary);
+}
+
+.engine-alignment__field {
+  position: relative;
+  width: var(--engine-alignment-field);
+  height: var(--engine-alignment-field);
+  margin-bottom: var(--r-space-4);
+  border: 1px dashed var(--r-color-border);
+}
+
+.engine-alignment__box {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: var(--r-space-1);
+  border: 1px solid var(--r-color-border);
+  border-radius: var(--r-radius-sm);
+  background: var(--r-color-surface);
+  font-size: 13px;
+  text-align: center;
+}
+
+.engine-alignment__box[data-role="from"] {
+  border-style: dashed;
+}
+
+.engine-alignment__box[data-winner="true"] {
+  border-width: 3px;
+  border-color: var(--r-color-fg);
+  font-weight: 700;
+}
+
+.engine-alignment__centre {
+  position: absolute;
+  background: var(--r-color-fg);
+  opacity: 0.4;
+}
+
+.engine-alignment__centre[data-direction="right"] {
+  height: 2px;
+}
+
+.engine-alignment__centre[data-direction="down"] {
+  width: 2px;
+}
+
+.engine-alignment output {
+  display: block;
+  padding: var(--r-space-3);
+  border-inline-start: 4px solid var(--r-color-fg);
+  font-size: 16px;
+}

@@ -163,7 +163,7 @@ export const TheMarksShowWhatIsRemembered: Story = {
     canvas.getByRole("button", { name: "View" }).focus();
     const states = await waitFor(() => {
       const value = share.getAttribute("data-tutorial-state");
-      if (!value?.includes("remembered")) {
+      if (value === null || !value.includes("remembered")) {
         throw new Error("Share is not remembered yet");
       }
       return value.split(" ");

@@ -1,0 +1,78 @@
+import { Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as AlignmentStories from "./alignment/alignment.stories";
+import * as ClaimStories from "./claim/claim.stories";
+import * as MemoryStories from "./memory/memory.stories";
+
+<Meta title="Waypoints/Engine/Overview" />
+
+# The waypoints engine
+
+`useWaypoints` (in `src/waypoints/waypoints.engine.ts`) moves focus around a page that is laid out as a matrix of areas. It is the navigation itself: entering an area, crossing to a neighbor, F6 and the right stick. Everything around that lives in `src/waypoints/engine/`, one folder per job, and each job has a story below where seeing it helps.
+
+New to the words? Start with the [Glossary](?path=/story/waypoints-glossary--glossary) and [Anatomy](?path=/story/waypoints-anatomy--a-layout). To feel the whole engine, play the [Levels](?path=/story/waypoints-levels--levels) or the Search2 [Playground](?path=/story/search2-search2-layout-playground--playground). The design notes are in `src/waypoints/waypoints.notes.md`.
+
+## How the parts fit
+
+```
+                    useWaypoints  (waypoints.engine.ts)
+         peek · enter · goTo · step · jump · moveFrom · transition
+                               │
+     ┌───────────────┬─────────┴───────┬────────────────┬────────────────┐
+     ▼               ▼                 ▼                ▼                ▼
+ arrows/          memory/          panels/          registry/          dom/
+ should this     what each area   focus in and     find the engine    element queries
+ press move?     last held        out of panels    for a container    the others share
+ which neighbor
+ lines up?
+```
+
+| Part        | It owns                                                   | It reads                                             | Story                                                                                                                |
+| ----------- | --------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `arrows/`   | nothing: pure decisions                                   | the key event, the focused control, the escape stack | [Claim](?path=/story/waypoints-engine-claim--claim), [Alignment](?path=/story/waypoints-engine-alignment--alignment) |
+| `memory/`   | the remembered control per path, the last focused control | `focusin` and DOM changes under the root             | [Memory](?path=/story/waypoints-engine-memory--memory)                                                               |
+| `panels/`   | where focus was before each panel opened                  | each panel's revealed flag                           | seen in the [Playground](?path=/story/search2-search2-layout-playground--playground)                                 |
+| `registry/` | the map from a root element to its engine                 | the root ref                                         | seen in the [HUD](?path=/story/search2-search2-layout-hud--real-layout), which finds the engine through it           |
+| `dom/`      | nothing: element queries                                  | the DOM                                              | seen in [Anatomy](?path=/story/waypoints-anatomy--a-layout): the entry ladder is built from these                    |
+
+## Arrows: does waypoints take this press?
+
+`waypointsEngineArrowVerdict` answers in a fixed order. Waypoints leaves the press alone when:
+
+1. it is not an arrow key, or another handler already took it;
+2. a modifier key is held;
+3. the control keeps it: a text field until the caret reaches the edge, a textarea for up and down, any control that uses arrows itself (a select, a slider, an open listbox);
+4. a `focusgroup` moves focus inside itself (real key presses only);
+5. an overlay is open and the control sits under it.
+
+Otherwise waypoints claims the press, so nothing else moves focus, and a press that finds no neighbor is a wall. Focus a control below and press arrows; the readout names the rule.
+
+<Canvas of={ClaimStories.Claim} />
+<Controls of={ClaimStories.Claim} />
+
+## Alignment: which neighbor lines up?
+
+When an area has more than one neighbor the way you press, crossing picks the one whose band holds the centre of the control you left from. `waypointsEngineDistance` is how far a neighbor's band is from that centre, and `waypointsEngineAligned` takes the smallest; a tie goes to the first. Move the from box with the controls.
+
+<Canvas of={AlignmentStories.Alignment} />
+<Controls of={AlignmentStories.Alignment} />
+
+## Memory: where does coming back land?
+
+Every focus move inside an area is remembered twice: under the area (`shelf`) and under its zone (`shelf.content`). Coming back walks the entry ladder, and its first rung is this memory. A remembered control that re-rendered is found again by its `data-focus-key`. When the focused control disappears, the engine re-enters its area instead of leaving focus on the page body.
+
+<Canvas of={MemoryStories.Memory} />
+<Controls of={MemoryStories.Memory} />
+
+The same rules in the real engine: [Hall of mirrors](?path=/story/waypoints-test-levels--hall-of-mirrors-remembers-each-room) remembers each room.
+
+## Panels: focus in and back out
+
+Opening a panel moves focus into it. Closing it puts focus back where it was, or on the page's home area when that control is gone. Nothing happens if something else already holds focus. Try it in the [Playground](?path=/story/search2-search2-layout-playground--playground) by opening details or advanced search.
+
+## Tests
+
+Each story above has a play-function twin under **Waypoints/test/Engine**, and every part has unit tests in its folder (`arrows/arrows.test.ts` and so on).
+
+## Reading the story code
+
+Each story sits in its part's folder. Its markup and behaviour live in a `*.story.vue` file with its CSS in a partner `*.story.css`; the `*.stories.ts` file only names the story and its controls. `*.story.vue` files may keep state and logic, unlike the views they sit beside.

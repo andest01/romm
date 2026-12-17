@@ -1,0 +1,7 @@
+.search2-games-container {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--r-space-3) var(--r-row-pad);
+}

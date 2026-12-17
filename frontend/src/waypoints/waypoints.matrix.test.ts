@@ -6,6 +6,7 @@ import {
   waypointsNeighbors,
   waypointsOrder,
   waypointsPath,
+  waypointsPrefer,
   waypointsZoneMatrix,
 } from "@/waypoints/waypoints.matrix";
 
@@ -27,7 +28,14 @@ describe("waypoints.matrix neighbors", () => {
 
   it("prefers the area it came from", () => {
     expect(waypointsNeighbor(room, "a", "right")).toBe("b");
-    expect(waypointsNeighbor(room, "a", "right", "c")).toBe("c");
+    expect(waypointsPrefer(waypointsNeighbors(room, "a", "right"), "c")).toBe(
+      "c",
+    );
+  });
+
+  it("falls back to the first neighbor when it came from elsewhere", () => {
+    expect(waypointsPrefer(["b", "c"], "d")).toBe("b");
+    expect(waypointsPrefer([], "d")).toBeNull();
   });
 
   it("orders by the given list, keeping only areas in the matrix", () => {

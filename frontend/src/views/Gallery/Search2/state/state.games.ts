@@ -13,21 +13,26 @@ import {
   SEARCH2_GAMES_DEFAULT_DISPLAY,
   type Search2GamesDisplay,
 } from "@/views/Gallery/Search2/games/games";
+import { useSearch2StateGamesRequests } from "@/views/Gallery/Search2/state/state.games.requests";
+import { useSearch2StateGamesSelection } from "@/views/Gallery/Search2/state/state.games.selection";
 import {
-  SEARCH2_STATE_SOURCE_WINDOW_SIZE,
+  search2StateGamesWindowsIds,
+  search2StateGamesWindowsPlace,
+  search2StateGamesWindowsRoom,
+  search2StateGamesWindowsTotal,
+  search2StateGamesWindowsWanted,
+} from "@/views/Gallery/Search2/state/state.games.windows";
+import {
   search2StateApiSource,
   type Search2StateSource,
 } from "@/views/Gallery/Search2/state/state.source";
-
-type Search2StateGamesRomId = Search2RomModel["id"];
-
-export const SEARCH2_STATE_GAMES_MAX_WINDOWS = 4;
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 export const useSearch2StateGames = defineStore("search2Games", () => {
   const source = shallowRef<Search2StateSource>(search2StateApiSource);
+  const requests = useSearch2StateGamesRequests();
 
   const gamesDisplay = ref<Search2GamesDisplay>(SEARCH2_GAMES_DEFAULT_DISPLAY);
   const gamesLoadingState = ref<Search2LoadingState>("uninitialized");
@@ -36,13 +41,9 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   const epoch = ref(0);
   const windows = shallowRef(new Map<number, Search2WindowStatus>());
   const byPosition = shallowRef(new Map<Search2Position, Search2RomModel>());
-  const activeRomId = ref<Search2StateGamesRomId | null>(null);
-  const selectedRomIds = shallowRef<ReadonlySet<Search2StateGamesRomId>>(
-    new Set(),
-  );
+  const wanted = shallowRef<readonly number[]>([]);
 
-  const controllers = new Set<AbortController>();
-  let wanted: number[] = [];
+  const selection = useSearch2StateGamesSelection(byPosition);
 
   const romWindows = computed<Search2RomWindows<Search2RomModel>>(() => ({
     epoch: epoch.value,
@@ -50,49 +51,15 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     byPosition: byPosition.value,
   }));
 
-  const total = computed(
-    () => results.value?.total ?? results.value?.rom_id_index.length ?? 0,
-  );
+  const total = computed(() => search2StateGamesWindowsTotal(results.value));
   const hasResults = computed(() => total.value > 0);
-
-  const activeRom = computed(() => {
-    if (activeRomId.value === null) return null;
-    for (const rom of byPosition.value.values()) {
-      if (rom.id === activeRomId.value) return rom;
-    }
-    return null;
-  });
 
   const romAt = (position: Search2Position) =>
     byPosition.value.get(position) ?? null;
-  const isSelected = (id: Search2StateGamesRomId) =>
-    selectedRomIds.value.has(id);
 
   const setWindow = (offset: number, status: Search2WindowStatus) => {
     windows.value = new Map(windows.value).set(offset, status);
   };
-
-  const pending = () =>
-    [...windows.value.values()].filter((status) => status === "pending").length;
-
-  function track<T>(
-    run: (signal: AbortSignal) => Promise<T>,
-    done: (value: T) => void,
-    failed: (error: unknown) => void,
-  ) {
-    const controller = new AbortController();
-    controllers.add(controller);
-    run(controller.signal).then(
-      (value) => {
-        controllers.delete(controller);
-        if (!controller.signal.aborted) done(value);
-      },
-      (error: unknown) => {
-        controllers.delete(controller);
-        if (!controller.signal.aborted) failed(error);
-      },
-    );
-  }
 
   function setSource(next: Search2StateSource) {
     source.value = next;
@@ -103,9 +70,8 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   }
 
   function startSearch(params: Search2Params) {
-    for (const controller of controllers) controller.abort();
-    controllers.clear();
-    wanted = [];
+    requests.abortAll();
+    wanted.value = [];
     const next = epoch.value + 1;
     epoch.value = next;
     results.value = null;
@@ -113,7 +79,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     windows.value = new Map([[0, "pending"]]);
     gamesLoadingState.value = "loading";
     gamesError.value = null;
-    track(
+    requests.track(
       (signal) => source.value.search(params, signal),
       (page) => {
         receiveResults({
@@ -143,38 +109,37 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     gamesError.value = error;
   }
 
+  function fetchWindow(offset: number, ids: readonly number[]) {
+    const at = epoch.value;
+    setWindow(offset, "pending");
+    requests.track(
+      (signal) => source.value.roms(ids, signal),
+      (roms) => receiveWindow(at, offset, roms),
+      () => failWindow(at, offset),
+    );
+  }
+
   function pump() {
     const index = results.value?.rom_id_index ?? [];
-    while (wanted.length > 0 && pending() < SEARCH2_STATE_GAMES_MAX_WINDOWS) {
-      const offset = wanted.shift();
-      if (offset === undefined) break;
-      const ids = index.slice(
-        offset,
-        offset + SEARCH2_STATE_SOURCE_WINDOW_SIZE,
+    const ready = wanted.value.filter(
+      (offset) => search2StateGamesWindowsIds(index, offset).length > 0,
+    );
+    const room = search2StateGamesWindowsRoom(windows.value);
+    wanted.value = ready.slice(room);
+    ready
+      .slice(0, room)
+      .forEach((offset) =>
+        fetchWindow(offset, search2StateGamesWindowsIds(index, offset)),
       );
-      if (ids.length === 0) continue;
-      const at = epoch.value;
-      setWindow(offset, "pending");
-      track(
-        (signal) => source.value.roms(ids, signal),
-        (roms) => receiveWindow(at, offset, roms),
-        () => failWindow(at, offset),
-      );
-    }
   }
 
   function requestWindows(positions: Iterable<Search2Position>) {
     if (!results.value) return;
-    const offsets = new Set<number>();
-    for (const position of positions) {
-      if (position < 0 || position >= total.value) continue;
-      const offset =
-        Math.floor(position / SEARCH2_STATE_SOURCE_WINDOW_SIZE) *
-        SEARCH2_STATE_SOURCE_WINDOW_SIZE;
-      const status = windows.value.get(offset);
-      if (status === undefined || status === "failed") offsets.add(offset);
-    }
-    wanted = [...offsets];
+    wanted.value = search2StateGamesWindowsWanted(
+      positions,
+      total.value,
+      windows.value,
+    );
     pump();
   }
 
@@ -185,18 +150,9 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   ) {
     if (at !== epoch.value) return;
     const index = results.value?.rom_id_index ?? [];
-    const placed = byPosition.value;
-    if (index.length === 0) {
-      roms.forEach((rom, i) => placed.set(offset + i, rom));
-    } else {
-      const byId = new Map(roms.map((rom) => [rom.id, rom]));
-      index
-        .slice(offset, offset + SEARCH2_STATE_SOURCE_WINDOW_SIZE)
-        .forEach((id, i) => {
-          const rom = byId.get(id);
-          if (rom) placed.set(offset + i, rom);
-        });
-    }
+    search2StateGamesWindowsPlace(index, offset, roms).forEach(
+      ([position, rom]) => byPosition.value.set(position, rom),
+    );
     triggerRef(byPosition);
     setWindow(offset, "loaded");
     pump();
@@ -208,34 +164,15 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     pump();
   }
 
-  function setActiveRom(id: Search2StateGamesRomId | null) {
-    activeRomId.value = id;
-  }
-
-  function setSelected(id: Search2StateGamesRomId, selected: boolean) {
-    if (selectedRomIds.value.has(id) === selected) return;
-    const next = new Set(selectedRomIds.value);
-    if (selected) next.add(id);
-    else next.delete(id);
-    selectedRomIds.value = next;
-  }
-
-  function clearSelection() {
-    selectedRomIds.value = new Set();
-  }
-
   return {
+    ...selection,
     gamesDisplay,
     gamesLoadingState,
     gamesError,
     results,
     romWindows,
-    activeRomId,
-    selectedRomIds,
     hasResults,
-    activeRom,
     romAt,
-    isSelected,
     setSource,
     setGamesDisplay,
     startSearch,
@@ -244,8 +181,5 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     requestWindows,
     receiveWindow,
     failWindow,
-    setActiveRom,
-    setSelected,
-    clearSelection,
   };
 });

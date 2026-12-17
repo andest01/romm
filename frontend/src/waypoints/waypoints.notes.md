@@ -28,9 +28,18 @@ waypoints/
 ├─ waypoints.entry.ts            zones, the entry ladder, the entry mark attribute
 ├─ waypoints.matrix.ts           matrix type, neighbors, order, zone matrix, path, header, area attributes
 ├─ waypoints.matrix.test.ts      the matrix rules on a made-up room
-├─ waypoints.engine.ts           useWaypoints: memory, the ladder, arrows, F6, the right stick, panels
+├─ waypoints.engine.ts           useWaypoints: the ladder, entering, crossing, F6, the right stick
 ├─ waypoints.back.ts             useWaypointsBack: runs a page's back table on Escape
 ├─ waypoints.feel.ts             shake + rumble on a wall, from the event
+├─ engine/                       the parts useWaypoints puts together, each with a unit test
+│  ├─ engine.mdx                 Waypoints/Engine/Overview: the parts explained, stories embedded
+│  ├─ arrows/arrows.ts           does waypoints take this arrow press (and why not), which neighbor lines up
+│  ├─ memory/memory.ts           useWaypointsEngineMemory: what each area and zone last held, re-entry
+│  ├─ panels/panels.ts           useWaypointsEnginePanels: focus into a panel and back out
+│  ├─ registry/registry.ts       createWaypointsEngineRegistry: marks each engine's root; find the engine in a container
+│  ├─ dom/dom.ts                 element queries the others share
+│  ├─ claim/, alignment/         stories only: the arrows rules, seen and played
+│  └─ each folder                <part>.test.ts, and where a story helps: <part>.story.vue + .css, <part>.stories.ts, <part>.tests.stories.ts
 └─ tutorial/
    ├─ tutorial.maps.ts           the maps: Classic, Pinwheel, Needle, Empty room, strange levels
    ├─ tutorial.stage.ts          renders a map with the real engine
@@ -41,6 +50,21 @@ waypoints/
 ```
 
 Search2 keeps `Search2.layout.hud.stories.ts`: its own Playground with this HUD beside it. Search2 uses waypoints; waypoints never imports a Search2 layout.
+
+## See it in Storybook
+
+Run `npm run storybook` in `frontend/`; the links assume the default port.
+
+| To understand           | Open                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| the words               | [Waypoints/Glossary](http://localhost:6006/?path=/story/waypoints-glossary--glossary)                  |
+| a layout, area, press   | [Waypoints/Anatomy](http://localhost:6006/?path=/story/waypoints-anatomy--a-layout)                    |
+| the engine's parts      | [Waypoints/Engine/Overview](http://localhost:6006/?path=/docs/waypoints-engine-overview--docs)         |
+| memory and re-entry     | [Waypoints/Engine/Memory](http://localhost:6006/?path=/story/waypoints-engine-memory--memory)          |
+| which presses it takes  | [Waypoints/Engine/Claim](http://localhost:6006/?path=/story/waypoints-engine-claim--claim)             |
+| which neighbor lines up | [Waypoints/Engine/Alignment](http://localhost:6006/?path=/story/waypoints-engine-alignment--alignment) |
+| everything at once      | [Waypoints/Levels](http://localhost:6006/?path=/story/waypoints-levels--levels)                        |
+| a real page             | [Search2 Playground](http://localhost:6006/?path=/story/search2-search2-layout-playground--playground) |
 
 ## What a page brings
 
@@ -216,7 +240,7 @@ One event, `waypoints:transition`, in [waypoints.events.ts](waypoints.events.ts)
 - **Walls stay deliberate**: the engine claims every arrow it handles, and nothing falls through to AppNav (decision 2).
 - **Jumps resume**: F6 and the right stick land on the area's remembered control when it has one, and on the area itself when it does not. One function, `resume`, serves both.
 
-Still here and not yet replaced: `observe` and the `waypointsIn` registry. The HUD no longer uses `observe` for its log; the matrix and marks still read the engine through the registry.
+`observe` is gone: the transition event is the one way the engine reports. The registry (`createWaypointsEngineRegistry` in `engine/registry/registry.ts`) stays, because the HUD's matrix and marks read the engine through it. Each engine marks its root with `data-waypoints-root`, and the registry keeps a `WeakMap` from that element to the engine, so `find` returns the first marked root inside a container in document order, and an entry goes away with its element.
 
 ## Open decisions
 

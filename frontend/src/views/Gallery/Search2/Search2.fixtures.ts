@@ -65,20 +65,32 @@ const SEARCH2_FIXTURES_EDITIONS = [
   "Grand ",
 ] as const;
 
+export function search2FixturesRom(
+  id: number,
+  name = `Game ${id}`,
+): Search2RomModel {
+  const platformIndex = (id - 1) % SEARCH2_FIXTURES_PLATFORMS.length;
+  return {
+    id,
+    name,
+    fs_name_no_tags: name,
+    platform_id: platformIndex + 1,
+    platform_display_name:
+      SEARCH2_FIXTURES_PLATFORMS[platformIndex] ??
+      SEARCH2_FIXTURES_PLATFORMS[0],
+    path_cover_small: null,
+    regions:
+      SEARCH2_FIXTURES_REGIONS[(id - 1) % SEARCH2_FIXTURES_REGIONS.length] ??
+      [],
+  };
+}
+
 export const SEARCH2_FIXTURES_ROMS: readonly Search2RomModel[] =
   SEARCH2_FIXTURES_EDITIONS.flatMap((edition) =>
     SEARCH2_FIXTURES_SERIES.flatMap((series) =>
       SEARCH2_FIXTURES_TITLES.map((title) => `${edition}${series}${title}`),
     ),
-  ).map((name, index) => ({
-    id: index + 1,
-    name,
-    platform_display_name:
-      SEARCH2_FIXTURES_PLATFORMS[index % SEARCH2_FIXTURES_PLATFORMS.length] ??
-      SEARCH2_FIXTURES_PLATFORMS[0],
-    regions:
-      SEARCH2_FIXTURES_REGIONS[index % SEARCH2_FIXTURES_REGIONS.length] ?? [],
-  }));
+  ).map((name, index) => search2FixturesRom(index + 1, name));
 
 const SEARCH2_FIXTURES_BY_ID = new Map(
   SEARCH2_FIXTURES_ROMS.map((rom) => [rom.id, rom]),
@@ -98,12 +110,16 @@ function search2FixturesAfter<T>(
   });
 }
 
-export function search2FixturesSource(delayMs = 150): Search2StateSource {
+export function search2FixturesSource(
+  delayMs = 150,
+  count = SEARCH2_FIXTURES_ROMS.length,
+): Search2StateSource {
+  const pool = SEARCH2_FIXTURES_ROMS.slice(0, count);
   return {
     search: (params, signal) =>
       search2FixturesAfter(delayMs, signal, () => {
         const text = params.searchTerm?.trim().toLowerCase() ?? "";
-        const matches = SEARCH2_FIXTURES_ROMS.filter(
+        const matches = pool.filter(
           (rom) => text === "" || (rom.name ?? "").toLowerCase().includes(text),
         );
         return {

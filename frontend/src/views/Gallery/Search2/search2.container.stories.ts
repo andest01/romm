@@ -1,19 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import {
-  computed,
-  defineComponent,
-  markRaw,
-  onBeforeUnmount,
-  onMounted,
-  useTemplateRef,
-  watch,
-} from "vue";
-import { useGridNav } from "@/composables/useGridNav";
+import { computed, defineComponent, markRaw, watch } from "vue";
 import { useSpatialNav } from "@/composables/useSpatialNav";
-import { RButton, RCheckbox, REmptyState, RTextField } from "@/lib";
+import { RButton, RCheckbox, RTextField } from "@/lib";
 import { search2FixturesSource } from "./Search2.fixtures";
 import { useSearch2State } from "./Search2.state";
-import Search2Games from "./games/games.vue";
+import Search2GamesContainer from "./games/games.container.vue";
 import Search2Container from "./search2.container.vue";
 import { useSearch2StateGames } from "./state/state.games";
 
@@ -40,6 +31,20 @@ const HarnessQuery = markRaw(
           :active="search2.advancedSearch.advancedSearchStatus === 'revealed'"
           @click="search2.advancedSearch.setAdvancedSearchChoice(search2.advancedSearch.advancedSearchStatus === 'revealed' ? 'hidden' : 'revealed')"
         >Filters</RButton>
+        <div role="group" aria-label="Games display" class="harness-query__displays">
+          <RButton
+            prepend-icon="mdi-view-agenda-outline"
+            variant="text"
+            :active="search2.games.gamesDisplay === 'tile'"
+            @click="search2.games.setGamesDisplay('tile')"
+          >Small</RButton>
+          <RButton
+            prepend-icon="mdi-view-grid-outline"
+            variant="text"
+            :active="search2.games.gamesDisplay === 'grid'"
+            @click="search2.games.setGamesDisplay('grid')"
+          >Large</RButton>
+        </div>
         <span class="harness-query__count" aria-live="polite">
           <template v-if="search2.summary.gamesLoadingState === 'success'">{{ search2.summary.total }} games</template>
           <template v-else-if="search2.summary.gamesLoadingState === 'error'">Search failed</template>
@@ -99,86 +104,6 @@ const HarnessAdvancedSearch = markRaw(
   }),
 );
 
-const HarnessGrid = markRaw(
-  defineComponent({
-    name: "HarnessGrid",
-    components: { REmptyState },
-    setup() {
-      const search2 = useSearch2State();
-      const grid = useTemplateRef<HTMLElement>("grid");
-      useGridNav(grid, {
-        cellSelector: ".harness-tile",
-        roving: true,
-        autofocus: false,
-      });
-      const total = computed(() => search2.summary.total ?? 0);
-      const positions = computed(() =>
-        Array.from({ length: total.value }, (_, i) => i),
-      );
-      const seen = new Set<number>();
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            const position = Number(
-              (entry.target as HTMLElement).dataset.position,
-            );
-            if (entry.isIntersecting) seen.add(position);
-            else seen.delete(position);
-          }
-          search2.games.requestWindows(seen);
-        },
-        { rootMargin: "400px 0px" },
-      );
-      const observeTiles = () => {
-        observer.disconnect();
-        seen.clear();
-        grid.value
-          ?.querySelectorAll(".harness-tile")
-          .forEach((tile) => observer.observe(tile));
-      };
-      onMounted(observeTiles);
-      watch(positions, () => requestAnimationFrame(observeTiles));
-      onBeforeUnmount(() => observer.disconnect());
-      return { search2, positions };
-    },
-    template: `
-      <div ref="grid" class="harness-grid">
-        <button
-          v-for="position in positions"
-          :key="search2.games.results?.rom_id_index[position] ?? position"
-          type="button"
-          class="harness-tile"
-          :data-position="position"
-          :data-focus-key="'rom-' + (search2.games.results?.rom_id_index[position] ?? position)"
-          :aria-busy="search2.games.romAt(position) === null"
-          @click="search2.games.romAt(position) && search2.openGame(search2.games.romAt(position).id)"
-        >
-          <span class="harness-tile__cover" aria-hidden="true" />
-          <span class="harness-tile__name">{{ search2.games.romAt(position)?.name ?? "Loading" }}</span>
-          <span class="harness-tile__platform">{{ search2.games.romAt(position)?.platform_display_name }}</span>
-        </button>
-        <REmptyState
-          v-if="search2.summary.gamesLoadingState === 'success' && positions.length === 0"
-          icon="mdi-magnify"
-          title="No games match"
-        />
-      </div>
-    `,
-  }),
-);
-
-const HarnessGames = markRaw(
-  defineComponent({
-    name: "HarnessGames",
-    components: { Search2Games },
-    setup() {
-      const search2 = useSearch2State();
-      return { search2, displays: { grid: HarnessGrid } };
-    },
-    template: `<Search2Games :display="search2.games.gamesDisplay" :displays="displays" class="harness-games" />`,
-  }),
-);
-
 const HarnessGameDetails = markRaw(
   defineComponent({
     name: "HarnessGameDetails",
@@ -235,17 +160,11 @@ const HarnessCollectionDetails = markRaw(
 const HARNESS_STYLES = `
   .harness-query { display: flex; align-items: center; gap: var(--r-space-2); padding: var(--r-space-2) var(--r-row-pad); }
   .harness-query > :first-child { flex: 1; min-width: 0; }
+  .harness-query__displays { display: flex; gap: var(--r-space-1); }
   .harness-query__count { color: var(--r-color-fg-secondary); white-space: nowrap; }
   .harness-filters { display: grid; align-content: start; gap: var(--r-space-3); padding: var(--r-space-3); }
   .harness-filters__group { display: grid; gap: var(--r-space-1); margin: 0; padding: 0; border: 0; }
   .harness-filters__group legend { padding: 0; margin-block-end: var(--r-space-2); font-weight: 600; }
-  .harness-games { overflow-y: auto; overscroll-behavior: contain; }
-  .harness-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--r-space-3); padding: var(--r-space-3) var(--r-row-pad); }
-  .harness-tile { display: grid; gap: var(--r-space-1); padding: var(--r-space-2); text-align: start; color: var(--r-color-fg); background: var(--r-color-surface); border: 1px solid var(--r-color-border); border-radius: var(--r-radius-md); cursor: pointer; }
-  .harness-tile[aria-busy="true"] { color: var(--r-color-fg-secondary); }
-  .harness-tile__cover { aspect-ratio: 3 / 4; border-radius: var(--r-radius-sm); background: color-mix(in srgb, var(--r-color-brand-primary) 30%, var(--r-color-bg)); }
-  .harness-tile__name { font-weight: 600; }
-  .harness-tile__platform { color: var(--r-color-fg-secondary); font-size: 0.85em; }
   .harness-details { display: grid; align-content: start; gap: var(--r-space-3); padding: var(--r-space-4); color: var(--r-color-fg); }
   .harness-details__title { margin: 0; font-size: 1.25rem; }
   .harness-details__facts { display: grid; grid-template-columns: auto 1fr; gap: var(--r-space-1) var(--r-space-3); margin: 0; }
@@ -256,12 +175,16 @@ const HARNESS_STYLES = `
 
 interface Search2ContainerHarnessArgs {
   delayMs: number;
+  count: number;
 }
 
 const meta: Meta<Search2ContainerHarnessArgs> = {
   title: "Search2/search2.container/Container",
-  args: { delayMs: 150 },
-  argTypes: { delayMs: { control: { type: "range", min: 0, max: 2000 } } },
+  args: { delayMs: 150, count: 1000 },
+  argTypes: {
+    delayMs: { control: { type: "range", min: 0, max: 2000 } },
+    count: { control: { type: "range", min: 20, max: 1000, step: 10 } },
+  },
   parameters: {
     layout: "fullscreen",
     docs: {
@@ -275,17 +198,23 @@ const meta: Meta<Search2ContainerHarnessArgs> = {
     components: { Search2Container },
     setup() {
       useSpatialNav().install();
+      const search2 = useSearch2State();
       const games = useSearch2StateGames();
-      games.setSource(search2FixturesSource(args.delayMs));
+      games.setGamesDisplay("tile");
+      games.setSource(search2FixturesSource(args.delayMs, args.count));
       watch(
-        () => args.delayMs,
-        (delayMs) => games.setSource(search2FixturesSource(delayMs)),
+        () => [args.delayMs, args.count] as const,
+        ([delayMs, count]) => {
+          games.setSource(search2FixturesSource(delayMs, count));
+          search2.query.setQueryText("");
+          games.startSearch({});
+        },
       );
       return {
         areas: {
           query: HarnessQuery,
           advancedSearch: HarnessAdvancedSearch,
-          games: HarnessGames,
+          games: Search2GamesContainer,
           details: {
             gameDetails: HarnessGameDetails,
             collectionDetails: HarnessCollectionDetails,

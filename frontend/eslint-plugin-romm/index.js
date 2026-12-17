@@ -5,6 +5,8 @@ import noLayoutMediaQuery from "./rules/no-layout-media-query.js";
 import noRedundantMockReset from "./rules/no-redundant-mock-reset.js";
 import noSafeAreaEnv from "./rules/no-safe-area-env.js";
 import noUnscopedLocalStorage from "./rules/no-unscoped-local-storage.js";
+import styleInPartnerFile from "./rules/style-in-partner-file.js";
+import viewBindsOnly from "./rules/view-binds-only.js";
 
 /** @type {import("eslint").ESLint.Plugin} */
 export default {
@@ -16,5 +18,7 @@ export default {
     "no-redundant-mock-reset": noRedundantMockReset,
     "no-safe-area-env": noSafeAreaEnv,
     "no-unscoped-local-storage": noUnscopedLocalStorage,
+    "style-in-partner-file": styleInPartnerFile,
+    "view-binds-only": viewBindsOnly,
   },
 };

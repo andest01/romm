@@ -6,6 +6,7 @@ import type {
   Search2LayoutPanel,
   Search2Waypoint,
 } from "@/views/Gallery/Search2/Search2.layout";
+import { waypointsEngineFocusIsFor } from "@/waypoints/engine/dom/dom";
 import type { Waypoints } from "@/waypoints/waypoints.engine";
 
 export const SEARCH2_PANELS_TRIGGERS = {
@@ -23,6 +24,11 @@ export interface Search2PanelsOptions {
   close: Search2PanelActions;
 }
 
+const SEARCH2_PANELS = [
+  "advancedSearch",
+  "details",
+] as const satisfies readonly Search2LayoutPanel[];
+
 const SEARCH2_OPPOSITE_PANEL = {
   advancedSearch: "details",
   details: "advancedSearch",
@@ -39,12 +45,13 @@ export function useSearch2Panels(
   waypoints: Waypoints<Search2Waypoint>,
   { covers, toggle, close }: Search2PanelsOptions,
 ): void {
-  for (const panel of Object.keys(covers) as Search2LayoutPanel[]) {
+  SEARCH2_PANELS.forEach((panel) => {
     useEscapable(covers[panel], close[panel], () => waypoints.elementOf(panel));
-  }
+  });
 
   useEventListener(window, "gamepad:buttondown", (event) => {
     if (!isPanelTrigger(event.detail.name) || !root.value) return;
+    if (!waypointsEngineFocusIsFor(root.value)) return;
     const panel = SEARCH2_PANELS_TRIGGERS[event.detail.name];
     const rtl = getComputedStyle(root.value).direction === "rtl";
     toggle[rtl ? SEARCH2_OPPOSITE_PANEL[panel] : panel]();

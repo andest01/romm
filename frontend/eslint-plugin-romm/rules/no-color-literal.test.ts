@@ -6,6 +6,16 @@ const error = (literal: string) => ({
   data: { literal },
 });
 
+const partner = {
+  code: '<script setup lang="ts"></script>\n<template><div /></template>\n<style scoped src="./fixtures/color-literal.css"></style>\n',
+  filename: new URL("./A.vue", import.meta.url).pathname,
+};
+
+ruleTester.run("no-color-literal in a partner file", rule, {
+  valid: [],
+  invalid: [{ ...partner, errors: [error("#fff")] }],
+});
+
 ruleTester.run("no-color-literal", rule, {
   valid: [
     sfc(".a { color: var(--r-color-fg); }"),

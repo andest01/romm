@@ -1,0 +1,15 @@
+.search2-games-game-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--r-radius-xs);
+  background: var(--r-color-surface);
+  color: var(--r-color-fg-faint);
+}
+
+.search2-games-game-cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

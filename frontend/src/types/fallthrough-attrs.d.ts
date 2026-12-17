@@ -54,5 +54,7 @@ declare module "vue" {
 
   interface HTMLAttributes {
     [dataAttribute: `data-${string}`]: unknown;
+    // https://developer.chrome.com/blog/focusgroup-rfc
+    focusgroup?: string | boolean | undefined;
   }
 }

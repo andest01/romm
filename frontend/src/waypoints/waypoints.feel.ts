@@ -14,16 +14,23 @@ export const WAYPOINTS_FEEL_NUDGE = {
   right: [4, 0],
 } as const satisfies Record<SpatialDirection, readonly [number, number]>;
 
+function waypointsPads(): readonly (Gamepad | null)[] {
+  return "getGamepads" in navigator ? navigator.getGamepads() : [];
+}
+
+function waypointsRumblePad(pad: Gamepad | null): void {
+  const actuator: GamepadHapticActuator | undefined = pad?.vibrationActuator;
+  void actuator
+    ?.playEffect("dual-rumble", {
+      duration: 60,
+      strongMagnitude: 0.4,
+      weakMagnitude: 0.2,
+    })
+    .catch(() => undefined);
+}
+
 export function waypointsRumble(): void {
-  for (const pad of navigator.getGamepads?.() ?? []) {
-    void pad?.vibrationActuator
-      ?.playEffect("dual-rumble", {
-        duration: 60,
-        strongMagnitude: 0.4,
-        weakMagnitude: 0.2,
-      })
-      .catch(() => undefined);
-  }
+  waypointsPads().forEach(waypointsRumblePad);
 }
 
 export function waypointsShake(

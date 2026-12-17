@@ -553,7 +553,7 @@ describe("Search2.layout panel entry prefers content to the header", () => {
   function button(name: string): HTMLElement {
     const found = Array.from(
       document.querySelectorAll<HTMLElement>("button"),
-    ).find((el) => el.textContent?.trim() === name);
+    ).find((el) => el.textContent.trim() === name);
     if (!found) throw new Error(`button ${name} did not render`);
     return found;
   }

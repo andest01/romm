@@ -6,7 +6,7 @@ type Story = typeof Container.Container;
 const meta: typeof Container.default = {
   ...Container.default,
   title: "Search2/search2.container/test/Container",
-  args: { delayMs: 20 },
+  args: { delayMs: 20, count: 1800 },
   globals: { input: "live", viewport: { value: "steamDeck" } },
 };
 
@@ -27,17 +27,22 @@ export const Harness: Story = {
     await step("The first search loads from the store", async () => {
       await waitFor(() => expect(canvas.getByText("1800 games")).toBeVisible());
       await expect(
-        canvas.getByRole("button", { name: /^Star Courier / }),
+        canvas.getByRole("button", { name: "Star Courier" }),
       ).toBeVisible();
     });
 
-    await step("Scrolling down loads later windows by id", async () => {
-      const tiles =
-        canvasElement.querySelectorAll<HTMLElement>(".harness-tile");
-      const last = tiles[tiles.length - 1];
-      last?.scrollIntoView();
-      await waitFor(() => expect(last).toHaveAttribute("aria-busy", "false"));
-      await expect(last).toHaveTextContent("Grand Dawn of Velvet Circuit");
+    await step("Every window loads at once", async () => {
+      await waitFor(
+        () =>
+          expect(
+            canvasElement.querySelectorAll(".search2-games-game"),
+          ).toHaveLength(1800),
+        { timeout: 5000 },
+      );
+      const tiles = canvasElement.querySelectorAll(".search2-games-game");
+      await expect(tiles[tiles.length - 1]).toHaveTextContent(
+        "Grand Dawn of Velvet Circuit",
+      );
     });
 
     await step("Typing searches through the store", async () => {
@@ -45,12 +50,14 @@ export const Harness: Story = {
         canvas.getByRole("searchbox", { name: "Search games" }),
         "moss",
       );
-      await waitFor(() => expect(canvas.getByText("100 games")).toBeVisible());
+      await waitFor(() => expect(canvas.getByText("100 games")).toBeVisible(), {
+        timeout: 5000,
+      });
     });
 
     await step("Opening a game fills the details from the store", async () => {
       await userEvent.click(
-        canvas.getByRole("button", { name: /^Moss Knight / }),
+        canvas.getByRole("button", { name: "Moss Knight" }),
       );
       await waitFor(() =>
         expect(

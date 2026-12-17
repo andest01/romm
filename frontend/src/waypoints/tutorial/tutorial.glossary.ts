@@ -68,6 +68,18 @@ export const WAYPOINTS_TUTORIAL_GLOSSARY: readonly WaypointsTutorialTermGroup[] 
           meaning: "Leaving one area for its neighbor at the area's edge.",
         },
         {
+          term: "Claim",
+          meaning:
+            "Waypoints taking an arrow press. It leaves the press to a text field until the caret reaches the edge, to a widget that uses arrows itself, and to anything under an open dialog.",
+          where: "waypointsEngineClaimsArrow",
+        },
+        {
+          term: "Lined up",
+          meaning:
+            "When an area has several neighbors that way, crossing picks the one level with the control you left from.",
+          where: "waypointsEngineAligned",
+        },
+        {
           term: "Jump",
           meaning:
             "Going straight to an area: F6, the right stick, LT and RT. Lands on the control you left there, or on the area itself.",
@@ -129,6 +141,7 @@ export const WAYPOINTS_TUTORIAL_GLOSSARY: readonly WaypointsTutorialTermGroup[] 
           term: "Memory",
           meaning:
             "The control each area and each zone last held, used when you come back.",
+          where: "useWaypointsEngineMemory",
           key: "remembered",
         },
         {

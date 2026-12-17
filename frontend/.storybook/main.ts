@@ -14,7 +14,12 @@ const config: StorybookConfig = {
     "@storybook/addon-themes",
     "@storybook/addon-vitest",
     "storybook-addon-pseudo-states",
+    "@storybook/addon-mcp",
   ],
+  features: {
+    componentsManifest: true,
+    experimentalDocgenServer: true,
+  },
   framework: {
     name: "@storybook/vue3-vite",
     // The root tsconfig.json is solution-style (no files), so the checker

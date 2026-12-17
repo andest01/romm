@@ -10,10 +10,11 @@
  */
 export function reportAt(context, index, length, messageId, data) {
   const { sourceCode } = context;
+  const last = sourceCode.text.length;
   context.report({
     loc: {
-      start: sourceCode.getLocFromIndex(index),
-      end: sourceCode.getLocFromIndex(index + length),
+      start: sourceCode.getLocFromIndex(Math.min(index, last)),
+      end: sourceCode.getLocFromIndex(Math.min(index + length, last)),
     },
     messageId,
     data,

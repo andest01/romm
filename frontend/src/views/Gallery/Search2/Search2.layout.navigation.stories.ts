@@ -26,8 +26,8 @@ import { WAYPOINTS_ENTRY_ATTRIBUTE } from "@/waypoints/waypoints.entry";
 import { waypointsRumble, waypointsShake } from "@/waypoints/waypoints.feel";
 import {
   WAYPOINTS_ATTRIBUTE,
-  waypointsNeighbor,
   waypointsNeighbors,
+  waypointsPrefer,
   waypointsOrder,
 } from "@/waypoints/waypoints.matrix";
 import {
@@ -132,12 +132,10 @@ function isSearch2Waypoint(
 
 function labelOf(el: Element | null): string {
   if (!el) return "nothing";
-  return (
-    el.getAttribute("aria-label") ??
-    el.textContent?.trim() ??
-    el.getAttribute(WAYPOINTS_ATTRIBUTE) ??
-    "something"
-  );
+  const label = el.getAttribute("aria-label") ?? el.textContent.trim();
+  return label === ""
+    ? (el.getAttribute(WAYPOINTS_ATTRIBUTE) ?? "something")
+    : label;
 }
 
 const areaStyle: CSSProperties = {
@@ -268,7 +266,7 @@ const Search2NavigationLab = defineComponent({
           `[data-focus-key="${remembered}"]`,
         );
         if (byKey) return byKey;
-      } else if (remembered?.isConnected && el.contains(remembered)) {
+      } else if (remembered?.isConnected === true && el.contains(remembered)) {
         return remembered;
       }
       return (
@@ -396,7 +394,7 @@ const Search2NavigationLab = defineComponent({
     function onKeyup() {
       const waiting = pendingCross;
       pendingCross = null;
-      if (!waiting || document.activeElement !== waiting.from) return;
+      if (waiting === null || document.activeElement !== waiting.from) return;
       if (moveFocus(waiting.from, waiting.direction, waiting.area)) return;
       crossDeclared(waiting.area, waiting.direction);
     }
@@ -435,10 +433,8 @@ const Search2NavigationLab = defineComponent({
       } else if (moveFocus(active, direction, el)) {
         return;
       }
-      const next = waypointsNeighbor(
-        matrix.value,
-        area,
-        direction,
+      const next = waypointsPrefer(
+        waypointsNeighbors(matrix.value, area, direction),
         cameFrom.value,
       );
       if (next) enter(next, `crossed ${area} → ${next}`);
@@ -501,7 +497,7 @@ const Search2NavigationLab = defineComponent({
     }
 
     useEventListener(window, "gamepad:buttondown", (event) => {
-      if (!root.value?.contains(document.activeElement)) return;
+      if (root.value?.contains(document.activeElement) !== true) return;
       if (event.detail.name === "y") void toggleAdvancedSearch();
       if (event.detail.name === "x") areaAction(current.value);
     });
@@ -509,7 +505,10 @@ const Search2NavigationLab = defineComponent({
     function press(control: VirtualControl) {
       document.documentElement.dataset.input = "pad";
       const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !root.value?.contains(active)) {
+      if (
+        !(active instanceof HTMLElement) ||
+        root.value?.contains(active) !== true
+      ) {
         enter(current.value ?? "query", "the pad landed in the layout");
         return;
       }
@@ -1154,9 +1153,8 @@ export const PhoneCovered: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    if (!document.documentElement.dataset.bp?.split(" ").includes("xs")) {
-      return;
-    }
+    const breakpoints = document.documentElement.dataset.bp ?? "";
+    if (!breakpoints.split(" ").includes("xs")) return;
     await withInput("key", async () => {
       focusOn(canvas.getByRole("button", { name: "Platform" }));
       await hud(canvas, "lab-back", "Close filters");

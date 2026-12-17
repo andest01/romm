@@ -1,5 +1,56 @@
 import type { Component } from "vue";
 import type { LocationQueryValue } from "vue-router";
+import type { Search2GamesState } from "@/views/Gallery/Search2/Search2.interface";
+import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
+
+export interface Search2GamesGameProps {
+  rom: Search2RomModel;
+  current?: boolean;
+  selected?: boolean;
+}
+
+export interface Search2GamesGameEmits {
+  open: [id: Search2RomModel["id"]];
+}
+
+export interface Search2GamesDisplayProps extends Pick<
+  Search2GamesState<Search2RomModel>,
+  "activeRomId" | "selectedRomIds"
+> {
+  roms: readonly Search2RomModel[];
+}
+
+export type Search2GamesDisplayItem = Required<Search2GamesGameProps>;
+
+export function search2GamesDisplayItems({
+  roms,
+  activeRomId,
+  selectedRomIds,
+}: Search2GamesDisplayProps): readonly Search2GamesDisplayItem[] {
+  return roms.map((rom) => ({
+    rom,
+    current: rom.id === activeRomId,
+    selected: selectedRomIds.has(rom.id),
+  }));
+}
+
+export interface Search2GamesGameAttrs {
+  root: { "data-current"?: ""; "data-selected"?: "" };
+  open: { "aria-current"?: "true" };
+}
+
+export function search2GamesGameAttrs({
+  current = false,
+  selected = false,
+}: Pick<Search2GamesGameProps, "current" | "selected">): Search2GamesGameAttrs {
+  return {
+    root: {
+      ...(current && { "data-current": "" }),
+      ...(selected && { "data-selected": "" }),
+    },
+    open: { ...(current && { "aria-current": "true" }) },
+  };
+}
 
 export type Search2GamesDisplay = "tile" | "grid" | "table";
 
@@ -60,5 +111,14 @@ export function parseSearch2GamesDisplay(
 export interface Search2GamesProps {
   display: Search2GamesDisplay;
   displays: { readonly [Id in Search2GamesDisplay]?: Component };
-  fallback?: Component;
+  fallback?: Component | undefined;
+  listing?: Search2GamesDisplayProps | undefined;
+}
+
+export function search2GamesShown({
+  display,
+  displays,
+  fallback,
+}: Readonly<Search2GamesProps>): Component | undefined {
+  return displays[display] ?? fallback;
 }

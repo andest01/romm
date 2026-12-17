@@ -1,6 +1,23 @@
 # Search2.romModel notes
 
-`Search2RomModel = Partial<SimpleRomSchema> & Pick<SimpleRomSchema, "id">`: a rom is anything with an `id`.
+`Search2RomModel = Partial<SimpleRomSchema> & Search2RomModelFacts`: a rom is anything that carries the basic facts. `Search2RomModelFacts` is a `Pick` of `SimpleRomSchema`, so each fact keeps the generated type and a renamed or removed field fails the type check.
+
+## The basic facts
+
+> "our golden type for the loaded rom state is very very very small. It should be expanded a bit to include some extremely basic facts like title, rom_id, some other stuff but not fully and completely what we need."
+
+> "That type needs to be the lingua franca of most of teh `games` section and possibly some of the details section."
+
+| Fact                    | Why every renderer can count on it              |
+| ----------------------- | ----------------------------------------------- |
+| `id`                    | identity, memory, selection                     |
+| `name`                  | the title, when a provider matched              |
+| `fs_name_no_tags`       | the title when `name` is empty; never null      |
+| `platform_id`           | grouping and filtering without a string compare |
+| `platform_display_name` | the platform line under a title                 |
+| `path_cover_small`      | a plain cover; null shows a placeholder         |
+
+`search2RomModelTitle(rom)` is the one title rule: `name`, else `fs_name_no_tags`. Anything beyond the facts stays optional, and a renderer that needs more declares its own `Pick`. Tests and stories build roms with `search2FixturesRom(id, name?)`.
 
 ## Why it has a file to itself
 

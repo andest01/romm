@@ -1,8 +1,11 @@
+import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 import eslint from "@eslint/js";
 import { vueTsConfigs, withVueTs } from "@vue/eslint-config-typescript";
 import prettierConfig from "eslint-config-prettier/flat";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
+import functional from "eslint-plugin-functional";
 import importX from "eslint-plugin-import-x";
+import sonarjs from "eslint-plugin-sonarjs";
 import vue from "eslint-plugin-vue";
 import vuea11y from "eslint-plugin-vuejs-accessibility";
 import globals from "globals";
@@ -51,6 +54,180 @@ const modelCastRule = {
   message:
     "Build users, collections, saves, states and audit events with their fixtures (userFixture, collectionFixture, saveFixture, stateFixture, makeAuditEvent) instead of casting an object literal.",
 };
+
+const opinionatedDirs = ["src/views/Gallery/Search2", "src/waypoints"];
+/** @param {string} pattern */
+const opinionatedFiles = (pattern) =>
+  opinionatedDirs.map((dir) => `${dir}/**/${pattern}`);
+const opinionatedSupport = [
+  ...["*.test.ts", "*.stories.ts", "*.story.vue", "*.fixtures.ts"].flatMap(
+    opinionatedFiles,
+  ),
+  "src/waypoints/tutorial/**",
+];
+
+/**
+ * @param {"strictTypeChecked" | "stylisticTypeChecked"} name
+ * @returns {import("eslint").Linter.RulesRecord}
+ */
+const typedRulesNamed = (name) =>
+  Object.fromEntries(
+    Object.entries(
+      [vueTsConfigs[name]]
+        .flat()
+        .reduce((rules, config) => ({ ...rules, ...config.rules }), {}),
+    ).filter(
+      ([name]) =>
+        name !== "@typescript-eslint/no-redundant-type-constituents" &&
+        name !== "@typescript-eslint/no-unnecessary-type-assertion",
+    ),
+  );
+
+/** @type {import("eslint").Linter.Config[]} */
+const opinionatedConfig = [
+  {
+    files: [...opinionatedFiles("*.ts"), ...opinionatedFiles("*.vue")],
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    plugins: { "@eslint-community/eslint-comments": eslintComments },
+    rules: {
+      ...typedRulesNamed("strictTypeChecked"),
+      ...typedRulesNamed("stylisticTypeChecked"),
+      "@eslint-community/eslint-comments/require-description": "error",
+      "@eslint-community/eslint-comments/no-unlimited-disable": "error",
+      "@typescript-eslint/max-params": ["error", { max: 3 }],
+      "@typescript-eslint/explicit-module-boundary-types": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "@typescript-eslint/consistent-type-assertions": [
+        "error",
+        { assertionStyle: "never" },
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { fixStyle: "inline-type-imports" },
+      ],
+      "@typescript-eslint/prefer-readonly": "error",
+      "@typescript-eslint/no-confusing-void-expression": [
+        "error",
+        { ignoreArrowShorthand: true },
+      ],
+      "@typescript-eslint/restrict-template-expressions": [
+        "error",
+        { allowNumber: true },
+      ],
+      "@typescript-eslint/no-meaningless-void-operator": "off",
+      "@typescript-eslint/consistent-indexed-object-style": "off",
+      "@typescript-eslint/prefer-optional-chain": "off",
+      "@typescript-eslint/no-unnecessary-condition": "off",
+      "@typescript-eslint/strict-boolean-expressions": "off",
+      "no-param-reassign": ["error", { props: true }],
+      "prefer-const": "error",
+      "no-var": "error",
+      "no-nested-ternary": "error",
+      "no-else-return": "error",
+      "func-style": ["error", "declaration", { allowArrowFunctions: true }],
+      "import-x/no-mutable-exports": "error",
+    },
+  },
+  {
+    files: opinionatedFiles("*.ts"),
+    rules: {
+      "@typescript-eslint/no-unnecessary-condition": "error",
+      "@typescript-eslint/strict-boolean-expressions": "error",
+    },
+  },
+  {
+    files: opinionatedSupport,
+    rules: {
+      "@typescript-eslint/consistent-type-assertions": [
+        "error",
+        { assertionStyle: "as", objectLiteralTypeAssertions: "never" },
+      ],
+      "vue/one-component-per-file": "off",
+    },
+  },
+  {
+    files: opinionatedFiles("*.ts"),
+    ignores: opinionatedSupport,
+    plugins: { functional, sonarjs },
+    rules: {
+      "functional/no-let": "error",
+      "functional/immutable-data": [
+        "error",
+        { ignoreClasses: true, ignoreAccessorPattern: ["**.value"] },
+      ],
+      "sonarjs/cognitive-complexity": ["error", 8],
+      "max-depth": ["error", { max: 2 }],
+      "max-lines-per-function": [
+        "error",
+        { max: 30, skipBlankLines: true, skipComments: true },
+      ],
+      "max-nested-callbacks": ["error", { max: 3 }],
+      "max-lines": [
+        "error",
+        { max: 200, skipBlankLines: true, skipComments: true },
+      ],
+      "import-x/max-dependencies": [
+        "error",
+        { max: 10, ignoreTypeImports: true },
+      ],
+    },
+  },
+  {
+    files: opinionatedFiles("*.vue"),
+    plugins: { romm },
+    rules: {
+      "romm/view-binds-only": "error",
+      "romm/style-in-partner-file": "error",
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "vue",
+              importNames: [
+                "ref",
+                "reactive",
+                "shallowRef",
+                "shallowReactive",
+                "customRef",
+              ],
+              message:
+                "A view keeps no state: take it from props, a store or a composable.",
+            },
+          ],
+          patterns: heavyImports,
+        },
+      ],
+      "max-lines": ["error", { max: 400 }],
+      "vue/max-lines-per-block": [
+        "error",
+        { script: 80, template: 150, style: 300, skipBlankLines: true },
+      ],
+      "vue/max-props": ["error", { maxProps: 6 }],
+      "vue/max-template-depth": ["error", { maxDepth: 6 }],
+      "vue/no-unused-properties": "error",
+      "vue/no-unused-refs": "error",
+      "vue/require-typed-ref": "error",
+      "vue/no-ref-object-reactivity-loss": "error",
+      "vue/no-setup-props-reactivity-loss": "error",
+      "vue/require-explicit-slots": "error",
+      "vue/define-macros-order": "error",
+      "vue/prefer-true-attribute-shorthand": "error",
+      "vue/no-root-v-if": "error",
+      "vue/prefer-use-template-ref": "error",
+    },
+  },
+  {
+    files: opinionatedFiles("*.story.vue"),
+    rules: {
+      "romm/view-binds-only": "off",
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { patterns: heavyImports },
+      ],
+    },
+  },
+];
 
 export default withVueTs(
   eslint.configs.recommended,
@@ -382,6 +559,7 @@ export default withVueTs(
       "romm/no-unscoped-local-storage": "off",
     },
   },
+  ...opinionatedConfig,
   // After the base configs, so its exceptions win.
   ...e2eConfig,
   // Keep last: Prettier owns formatting, so this switches off every

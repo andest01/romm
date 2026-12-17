@@ -1,10 +1,9 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
+import { search2FixturesRom } from "@/views/Gallery/Search2/Search2.fixtures";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
-import {
-  SEARCH2_STATE_GAMES_MAX_WINDOWS,
-  useSearch2StateGames,
-} from "@/views/Gallery/Search2/state/state.games";
+import { useSearch2StateGames } from "@/views/Gallery/Search2/state/state.games";
+import { SEARCH2_STATE_GAMES_WINDOWS_MAX } from "@/views/Gallery/Search2/state/state.games.windows";
 import {
   SEARCH2_STATE_SOURCE_WINDOW_SIZE,
   type Search2StateSource,
@@ -38,7 +37,7 @@ function fakeSource() {
 const settle = () => new Promise((done) => setTimeout(done));
 
 const romsFor = (ids: readonly number[]) =>
-  ids.map((id) => ({ id, name: `Game ${id}` }));
+  ids.map((id) => search2FixturesRom(id));
 
 const page = (count: number): Search2StateSourcePage => {
   const ids = Array.from({ length: count }, (_, i) => i + 1);
@@ -90,7 +89,8 @@ describe("useSearch2StateGames", () => {
     games.requestWindows([0, 80, 150]);
     expect(fake.windows.map((w) => w.ids[0])).toEqual([73, 145]);
     const second = fake.windows[0];
-    second?.resolve(romsFor((second?.ids ?? []).filter((id) => id !== 74)));
+    if (second === undefined) throw new Error("no window was requested");
+    second.resolve(romsFor(second.ids.filter((id) => id !== 74)));
     await settle();
     expect(games.romAt(72)?.id).toBe(73);
     expect(games.romAt(73)).toBeNull();
@@ -107,10 +107,10 @@ describe("useSearch2StateGames", () => {
         (_, i) => (i + 1) * SEARCH2_STATE_SOURCE_WINDOW_SIZE,
       ),
     );
-    expect(fake.windows).toHaveLength(SEARCH2_STATE_GAMES_MAX_WINDOWS);
+    expect(fake.windows).toHaveLength(SEARCH2_STATE_GAMES_WINDOWS_MAX);
     fake.windows[0]?.resolve([]);
     await settle();
-    expect(fake.windows).toHaveLength(SEARCH2_STATE_GAMES_MAX_WINDOWS + 1);
+    expect(fake.windows).toHaveLength(SEARCH2_STATE_GAMES_WINDOWS_MAX + 1);
   });
 
   it("asks again for a window that failed", async () => {

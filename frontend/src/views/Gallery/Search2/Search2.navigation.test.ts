@@ -1,11 +1,13 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   waypointsNeighbor,
   waypointsNeighbors,
   waypointsOrder,
+  waypointsPrefer,
 } from "@/waypoints/waypoints.matrix";
 import { SEARCH2_WAYPOINTS } from "./Search2.layout";
-import layoutSource from "./Search2.layout.vue?raw";
 import {
   SEARCH2_NAVIGATION_AREA_NAMES,
   SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED,
@@ -22,27 +24,48 @@ import {
   type Search2NavigationBackState,
 } from "./Search2.navigation";
 
+const layoutSource = readFileSync(
+  resolve(import.meta.dirname, "Search2.layout.css"),
+  "utf8",
+);
+
 describe("Search2.navigation matrices", () => {
   it.each([
-    ["none", false, false, SEARCH2_NAVIGATION_MATRIX_HIDDEN],
-    ["none", true, false, SEARCH2_NAVIGATION_MATRIX_DOCKED],
-    ["none", false, true, SEARCH2_NAVIGATION_MATRIX_DETAILS_DOCKED],
-    ["none", true, true, SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED],
-    ["advancedSearch", true, false, SEARCH2_NAVIGATION_MATRIX_COVERED],
-    ["details", false, true, SEARCH2_NAVIGATION_MATRIX_DETAILS_COVERED],
-    ["details", true, true, SEARCH2_NAVIGATION_MATRIX_DETAILS_COVERED],
-  ] as const)(
-    "picks the matrix for cover %s, filters shown %s, details %s",
-    (cover, advancedSearchShown, detailsRevealed, expected) => {
-      expect(
-        search2NavigationMatrixFor({
-          cover,
-          advancedSearchShown,
-          detailsRevealed,
-        }),
-      ).toBe(expected);
-    },
-  );
+    [
+      { cover: "none", advancedSearchShown: false, detailsRevealed: false },
+      SEARCH2_NAVIGATION_MATRIX_HIDDEN,
+    ],
+    [
+      { cover: "none", advancedSearchShown: true, detailsRevealed: false },
+      SEARCH2_NAVIGATION_MATRIX_DOCKED,
+    ],
+    [
+      { cover: "none", advancedSearchShown: false, detailsRevealed: true },
+      SEARCH2_NAVIGATION_MATRIX_DETAILS_DOCKED,
+    ],
+    [
+      { cover: "none", advancedSearchShown: true, detailsRevealed: true },
+      SEARCH2_NAVIGATION_MATRIX_BOTH_DOCKED,
+    ],
+    [
+      {
+        cover: "advancedSearch",
+        advancedSearchShown: true,
+        detailsRevealed: false,
+      },
+      SEARCH2_NAVIGATION_MATRIX_COVERED,
+    ],
+    [
+      { cover: "details", advancedSearchShown: false, detailsRevealed: true },
+      SEARCH2_NAVIGATION_MATRIX_DETAILS_COVERED,
+    ],
+    [
+      { cover: "details", advancedSearchShown: true, detailsRevealed: true },
+      SEARCH2_NAVIGATION_MATRIX_DETAILS_COVERED,
+    ],
+  ] as const)("picks the matrix for %o", (layout, expected) => {
+    expect(search2NavigationMatrixFor(layout)).toBe(expected);
+  });
 
   it("writes the grid areas the layout's CSS uses", () => {
     expect(search2NavigationGridAreas(SEARCH2_NAVIGATION_MATRIX_DOCKED)).toBe(
@@ -118,12 +141,18 @@ describe("Search2.navigation neighbors", () => {
 
   it("returns to the area it came from when that is a neighbor", () => {
     expect(waypointsNeighbor(docked, "advancedSearch", "right")).toBe("query");
-    expect(waypointsNeighbor(docked, "advancedSearch", "right", "games")).toBe(
-      "games",
-    );
-    expect(waypointsNeighbor(docked, "games", "up", "advancedSearch")).toBe(
-      "query",
-    );
+    expect(
+      waypointsPrefer(
+        waypointsNeighbors(docked, "advancedSearch", "right"),
+        "games",
+      ),
+    ).toBe("games");
+    expect(
+      waypointsPrefer(
+        waypointsNeighbors(docked, "games", "up"),
+        "advancedSearch",
+      ),
+    ).toBe("query");
   });
 
   it("walls off what the hidden and covered matrices leave out", () => {

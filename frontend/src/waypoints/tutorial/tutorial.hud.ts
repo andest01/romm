@@ -15,10 +15,11 @@ import {
   waypointsTutorialRungKey,
   type WaypointsTutorialKey,
 } from "@/waypoints/tutorial/tutorial.key";
-import type { Waypoints, WaypointsEntry } from "@/waypoints/waypoints.engine";
+import type { Waypoints } from "@/waypoints/waypoints.engine";
 import {
   WAYPOINTS_ENTRY_ATTRIBUTE,
   WAYPOINTS_ENTRY_LADDER,
+  type WaypointsEntry,
   type WaypointsEntryRung,
   type WaypointsZone,
 } from "@/waypoints/waypoints.entry";
@@ -151,14 +152,14 @@ export const WaypointsTutorialHud = defineComponent({
       }
       const labelled =
         element instanceof HTMLInputElement
-          ? element.labels?.[0]?.textContent?.trim()
-          : undefined;
-      return (
-        element.getAttribute("aria-label") ||
-        labelled ||
-        element.textContent?.trim() ||
-        element.tagName.toLowerCase()
-      );
+          ? (element.labels?.[0]?.textContent.trim() ?? "")
+          : "";
+      const names = [
+        element.getAttribute("aria-label") ?? "",
+        labelled,
+        element.textContent.trim(),
+      ];
+      return names.find((name) => name !== "") ?? element.tagName.toLowerCase();
     };
 
     const describe = (area: string, entry: WaypointsEntry | null) =>
@@ -289,7 +290,7 @@ export const WaypointsTutorialHud = defineComponent({
     }
 
     let stampedLast = new Set<HTMLElement>();
-    function unstamp(keep: Set<HTMLElement> = new Set()) {
+    function unstamp(keep = new Set<HTMLElement>()) {
       for (const element of stampedLast) {
         if (!keep.has(element)) {
           element.removeAttribute(WAYPOINTS_TUTORIAL_STATE_ATTRIBUTE);

@@ -1,42 +1,25 @@
 <script setup lang="ts">
-import { watchDebounced } from "@vueuse/core";
-import type {
-  Search2LayoutProps,
-  Search2LayoutStatus,
-} from "@/views/Gallery/Search2/Search2.layout";
+import type { Search2LayoutProps } from "@/views/Gallery/Search2/Search2.layout";
 import Search2Layout from "@/views/Gallery/Search2/Search2.layout.vue";
 import { useSearch2State } from "@/views/Gallery/Search2/Search2.state";
+import {
+  search2ContainerToggled,
+  useSearch2ContainerSearch,
+} from "@/views/Gallery/Search2/search2.container";
 
 export type Search2ContainerProps = Pick<
   Search2LayoutProps,
   "query" | "advancedSearch" | "games" | "details"
 >;
 
-defineOptions({ inheritAttrs: false });
-
 const props = defineProps<Search2ContainerProps>();
 
-const SEARCH2_CONTAINER_SEARCH_DEBOUNCE_MS = 200;
+defineOptions({ inheritAttrs: false });
 
 const search2 = useSearch2State();
+const opposite = search2ContainerToggled;
 
-const opposite = (status: Search2LayoutStatus): Search2LayoutStatus =>
-  status === "revealed" ? "hidden" : "revealed";
-
-watchDebounced(
-  () =>
-    [
-      search2.query.queryText,
-      search2.advancedSearch.advancedSearchDraftParams,
-    ] as const,
-  ([queryText, draftParams]) => {
-    search2.games.startSearch({
-      ...draftParams,
-      searchTerm: queryText.trim() || null,
-    });
-  },
-  { debounce: SEARCH2_CONTAINER_SEARCH_DEBOUNCE_MS, immediate: true },
-);
+useSearch2ContainerSearch(search2);
 </script>
 
 <template>
