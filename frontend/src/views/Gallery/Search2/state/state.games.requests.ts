@@ -8,6 +8,9 @@ export interface Search2StateGamesRequests {
 }
 
 export function useSearch2StateGamesRequests(): Search2StateGamesRequests {
+  // https://developer.mozilla.org/en-US/docs/Web/API/AbortController/signal
+  // https://www.youtube.com/watch?v=BeZfiCPhZbI
+  // eslint-disable-next-line functional/no-let -- it's fine, a standard pattern here.
   let controller = new AbortController();
 
   return {

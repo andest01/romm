@@ -32,10 +32,18 @@ import {
   search2StateApiSource,
   type Search2StateSource,
 } from "@/views/Gallery/Search2/state/state.source";
+import type { Search2StateGamesStore } from "./state.virtual-scroll.interface";
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * This is a high performance Sliding Window (or Virtualized Range Fetching).
+ * Latest-winds Bounded-concurrency work queue.
+ *
+ *
+ */
+// eslint-disable-next-line max-lines-per-function -- acceptable for pinia state using closures
 export const useSearch2StateGames = defineStore("search2Games", () => {
   const source = shallowRef<Search2StateSource>(search2StateApiSource);
   const requests = useSearch2StateGamesRequests();
@@ -69,6 +77,8 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   const positionOf = (id: Search2RomModel["id"]) =>
     positions.value.get(id) ?? null;
 
+  const isStale = (at: number) => at !== epoch.value;
+
   const setWindow = (offset: number, status: Search2WindowStatus) => {
     windows.value = new Map(windows.value).set(offset, status);
   };
@@ -81,7 +91,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     gamesDisplay.value = display;
   }
 
-  function startSearch(params: Search2Params) {
+  function resetForSearch(): number {
     requests.abortAll();
     wanted.value = [];
     const next = epoch.value + 1;
@@ -92,6 +102,14 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     windows.value = new Map([[0, "pending"]]);
     gamesLoadingState.value = "loading";
     gamesError.value = null;
+    return next;
+  }
+
+  function startSearch(params: Search2Params) {
+    const next = resetForSearch();
+    // what pattern is this? how does it work?
+    // this is a Generation-Scoped Request Coordinator.
+    // https://mozilla.org
     requests.track(
       (signal) => source.value.search(params, signal),
       (page) => {
@@ -110,14 +128,14 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   }
 
   function receiveResults(next: Search2ResultSet) {
-    if (next.epoch !== epoch.value) return;
+    if (isStale(next.epoch)) return;
     results.value = next;
     positions.value = search2StateGamesPositionsIndex(next.rom_id_index);
     gamesLoadingState.value = "success";
   }
 
   function failResults(at: number, error: string) {
-    if (at !== epoch.value) return;
+    if (isStale(at)) return;
     windows.value = new Map();
     gamesLoadingState.value = "error";
     gamesError.value = error;
@@ -138,13 +156,12 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     const ready = wanted.value.filter(
       (offset) => search2StateGamesWindowsIds(index, offset).length > 0,
     );
+    // what is this?
     const room = search2StateGamesWindowsRoom(windows.value);
     wanted.value = ready.slice(room);
-    ready
-      .slice(0, room)
-      .forEach((offset) =>
-        fetchWindow(offset, search2StateGamesWindowsIds(index, offset)),
-      );
+    for (const offset of ready.slice(0, room)) {
+      fetchWindow(offset, search2StateGamesWindowsIds(index, offset));
+    }
   }
 
   function requestWindows(positions: Iterable<Search2Position>) {
@@ -162,10 +179,12 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     offset: number,
     roms: readonly Search2RomModel[],
   ) {
-    if (at !== epoch.value) return;
+    if (isStale(at)) return;
     const index = results.value?.rom_id_index ?? [];
     const placed = search2StateGamesWindowsPlace(index, offset, roms);
-    placed.forEach(([position, rom]) => byPosition.value.set(position, rom));
+    for (const [position, rom] of placed) {
+      byPosition.value.set(position, rom);
+    }
     const missing = search2StateGamesPositionsMissing(positions.value, placed);
     if (missing.length > 0) {
       positions.value = new Map([
@@ -179,7 +198,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   }
 
   function failWindow(at: number, offset: number) {
-    if (at !== epoch.value) return;
+    if (isStale(at)) return;
     setWindow(offset, "failed");
     pump();
   }
@@ -203,5 +222,5 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     requestWindows,
     receiveWindow,
     failWindow,
-  };
+  } satisfies Search2StateGamesStore;
 });
