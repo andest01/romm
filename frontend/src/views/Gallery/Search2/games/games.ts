@@ -54,11 +54,14 @@ export function search2GamesGameAttrs({
 
 export type Search2GamesDisplay = "tile" | "grid" | "table";
 
+export type Search2GamesDisplayIcon =
+  "mdi-view-agenda-outline" | "mdi-view-grid-outline" | "mdi-view-list";
+
 export interface Search2GamesDisplayOption<
   Id extends Search2GamesDisplay = Search2GamesDisplay,
 > {
   readonly id: Id;
-  readonly icon: `mdi-${string}`;
+  readonly icon: Search2GamesDisplayIcon;
 }
 
 type Search2GamesDisplayRegistry = {

@@ -5,9 +5,19 @@ import {
   search2RomModelTitle,
 } from "@/views/Gallery/Search2/Search2.romModel";
 
+export type Search2GameDetailsIcon =
+  | "mdi-tag-outline"
+  | "mdi-bookshelf"
+  | "mdi-code-braces"
+  | "mdi-domain"
+  | "mdi-account-multiple-outline"
+  | "mdi-account-group-outline"
+  | "mdi-earth"
+  | "mdi-translate";
+
 interface Search2GameDetailsSectionSpec {
   readonly labelKey: string;
-  readonly icon: `mdi-${string}`;
+  readonly icon: Search2GameDetailsIcon;
   readonly items: (rom: Search2RomModel) => readonly string[] | undefined;
 }
 
@@ -58,7 +68,7 @@ export const SEARCH2_GAME_DETAILS_SECTIONS: readonly Search2GameDetailsSectionSp
 
 export interface Search2GameDetailsSection {
   readonly labelKey: string;
-  readonly icon: `mdi-${string}`;
+  readonly icon: Search2GameDetailsIcon;
   readonly items: readonly string[];
 }
 

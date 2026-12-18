@@ -5,9 +5,12 @@ export const SEARCH2_DETAILS_VIEWS = [
   "collectionDetails",
 ] as const satisfies readonly Search2DetailsView[];
 
+export type Search2DetailsIcon =
+  "mdi-information-outline" | "mdi-bookmark-multiple-outline";
+
 export interface Search2DetailsViewOption {
   readonly id: Search2DetailsView;
-  readonly icon: `mdi-${string}`;
+  readonly icon: Search2DetailsIcon;
   readonly labelKey: string;
 }
 
