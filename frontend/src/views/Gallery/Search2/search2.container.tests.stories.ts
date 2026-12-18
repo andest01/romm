@@ -76,17 +76,45 @@ export const Harness: Story = {
       ).toBeVisible();
     });
 
-    await step("Every window loads at once", async () => {
+    await step("Only the rendered games mount", async () => {
+      const mounted = canvasElement.querySelectorAll(".search2-games-game");
+
+      await expect(mounted.length).toBeGreaterThan(0);
+      await expect(mounted.length).toBeLessThan(1800);
+    });
+
+    await step("Scrolling to the end loads the last game", async () => {
+      const display = canvasElement.querySelector<HTMLElement>(
+        ".search2-games__display",
+      );
+      if (!display) throw new Error("display did not render");
+
+      display.scrollTop = display.scrollHeight;
+
       await waitFor(
         () =>
           expect(
-            canvasElement.querySelectorAll(".search2-games-game"),
-          ).toHaveLength(1800),
+            canvas.getByRole("button", {
+              name: "Grand Dawn of Velvet Circuit",
+            }),
+          ).toBeInTheDocument(),
         { timeout: 5000 },
       );
-      const tiles = canvasElement.querySelectorAll(".search2-games-game");
-      await expect(tiles[tiles.length - 1]).toHaveTextContent(
-        "Grand Dawn of Velvet Circuit",
+      display.scrollTop = 0;
+    });
+
+    await step("Ctrl+End focuses the last game, unmounted or not", async () => {
+      const first = await canvas.findByRole("button", { name: "Star Courier" });
+      first.focus();
+
+      await userEvent.keyboard("{Control>}{End}{/Control}");
+
+      await waitFor(
+        () =>
+          expect(document.activeElement).toHaveAccessibleName(
+            "Grand Dawn of Velvet Circuit",
+          ),
+        { timeout: 5000 },
       );
     });
 
@@ -102,7 +130,7 @@ export const Harness: Story = {
 
     await step("Opening a game fills the details from the store", async () => {
       await userEvent.click(
-        canvas.getByRole("button", { name: "Moss Knight" }),
+        await canvas.findByRole("button", { name: "Moss Knight" }),
       );
       await waitFor(() =>
         expect(

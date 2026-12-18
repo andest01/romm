@@ -8,7 +8,7 @@ import {
   type Search2GamesGameFixturesArgs,
   search2GamesGameFixturesRom,
 } from "@/views/Gallery/Search2/games/game/game.fixtures";
-import { SEARCH2_GAMES_TABLE_TEMPLATE } from "./table";
+import { SEARCH2_GAMES_TABLE_STYLE } from "./table";
 import Search2GamesTableGame from "./table.game.vue";
 
 const meta: Meta<Search2GamesGameFixturesArgs> = {
@@ -19,14 +19,11 @@ const meta: Meta<Search2GamesGameFixturesArgs> = {
     components: { Search2GamesTableGame },
     setup: () => {
       const rom = computed(() => search2GamesGameFixturesRom(args));
-      const columns = SEARCH2_GAMES_TABLE_TEMPLATE;
-      return { args, rom, columns };
+      const tableStyle = { ...SEARCH2_GAMES_TABLE_STYLE, maxWidth: "640px" };
+      return { args, rom, tableStyle };
     },
     template: `
-      <div
-        role="table"
-        :style="{ display: 'grid', gridTemplateColumns: columns, columnGap: 'var(--r-space-3)', maxWidth: '640px' }"
-      >
+      <div role="table" :style="tableStyle">
         <Search2GamesTableGame
           :rom="rom"
           :current="args.current"

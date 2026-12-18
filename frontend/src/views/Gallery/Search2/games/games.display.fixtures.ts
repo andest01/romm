@@ -10,10 +10,12 @@ import {
 } from "vue";
 import { SEARCH2_FIXTURES_ROMS } from "@/views/Gallery/Search2/Search2.fixtures";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
+import { search2GamesContainerPositions } from "@/views/Gallery/Search2/games/games.container";
 
 export interface Search2GamesDisplayFixturesArgs {
   count: number;
   selectedCount: number;
+  pendingCount: number;
   onOpen: (id: Search2RomModel["id"]) => void;
 }
 
@@ -21,6 +23,7 @@ export const SEARCH2_GAMES_DISPLAY_FIXTURES_ARGS: Search2GamesDisplayFixturesArg
   {
     count: 12,
     selectedCount: 0,
+    pendingCount: 0,
     onOpen: fn(),
   };
 
@@ -35,10 +38,15 @@ export const SEARCH2_GAMES_DISPLAY_FIXTURES_ARG_TYPES: Partial<
     control: { type: "range", min: 0, max: 20, step: 1 },
     description: "How many of the first games are selected.",
   },
+  pendingCount: {
+    control: { type: "range", min: 0, max: 200, step: 1 },
+    description: "How many of the last games have not loaded yet.",
+  },
 };
 
 export interface Search2GamesDisplayFixtures {
-  roms: ComputedRef<Search2RomModel[]>;
+  positions: ComputedRef<number[]>;
+  romAt: (position: number) => Search2RomModel | null;
   selectedRomIds: ComputedRef<Set<Search2RomModel["id"]>>;
   activeRomId: Ref<Search2RomModel["id"] | null>;
   open: (id: Search2RomModel["id"]) => void;
@@ -56,6 +64,13 @@ export function useSearch2GamesDisplayFixtures(
   args: Search2GamesDisplayFixturesArgs,
 ): Search2GamesDisplayFixtures {
   const roms = computed(() => SEARCH2_FIXTURES_ROMS.slice(0, args.count));
+  const positions = computed(() =>
+    search2GamesContainerPositions(roms.value.length),
+  );
+  const romAt = (position: number) =>
+    position < roms.value.length - args.pendingCount
+      ? (roms.value[position] ?? null)
+      : null;
   const selectedRomIds = computed(
     () => new Set(roms.value.slice(0, args.selectedCount).map((rom) => rom.id)),
   );
@@ -64,7 +79,7 @@ export function useSearch2GamesDisplayFixtures(
     activeRomId.value = id;
     args.onOpen(id);
   };
-  return { roms, selectedRomIds, activeRomId, open };
+  return { positions, romAt, selectedRomIds, activeRomId, open };
 }
 
 export function search2GamesDisplayFixturesRender(
@@ -75,13 +90,30 @@ export function search2GamesDisplayFixturesRender(
     components: { shown },
     setup: () => useSearch2GamesDisplayFixtures(args),
     template: `
-      <shown
-        :roms="roms"
-        :active-rom-id="activeRomId"
-        :selected-rom-ids="selectedRomIds"
-        @open="open"
-      />`,
+      <div style="display: grid; height: 480px">
+        <shown
+          :positions="positions"
+          :rom-at="romAt"
+          :active-rom-id="activeRomId"
+          :selected-rom-ids="selectedRomIds"
+          @open="open"
+        />
+      </div>`,
   });
+}
+
+export const SEARCH2_GAMES_DISPLAY_FIXTURES_LOADING_ARGS: Partial<Search2GamesDisplayFixturesArgs> =
+  { count: 12, pendingCount: 4 };
+
+export function search2GamesDisplayFixturesLoadingPlay(
+  pendingSelector: string,
+): NonNullable<StoryObj<Search2GamesDisplayFixturesArgs>["play"]> {
+  return async ({ args, canvasElement }) => {
+    const loaded = canvasElement.querySelectorAll(".search2-games-game");
+    const pending = canvasElement.querySelectorAll(pendingSelector);
+    await expect(loaded).toHaveLength(args.count - args.pendingCount);
+    await expect(pending).toHaveLength(args.pendingCount);
+  };
 }
 
 export const search2GamesDisplayFixturesPlay: NonNullable<

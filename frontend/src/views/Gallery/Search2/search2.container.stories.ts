@@ -24,10 +24,10 @@ interface Search2ContainerHarnessArgs {
 
 const meta: Meta<Search2ContainerHarnessArgs> = {
   title: "Search2/search2.container/Container",
-  args: { delayMs: 150, count: 1000 },
+  args: { delayMs: 150, count: 10000 },
   argTypes: {
     delayMs: { control: { type: "range", min: 0, max: 2000 } },
-    count: { control: { type: "range", min: 20, max: 1000, step: 10 } },
+    count: { control: { type: "range", min: 20, max: 10000, step: 10 } },
   },
   parameters: {
     layout: "fullscreen",

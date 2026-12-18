@@ -1,0 +1,11 @@
+.search2-games-grid-cell {
+  height: 100%;
+}
+
+.search2-games-grid-cell__pending {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: var(--r-space-1);
+  height: 100%;
+  padding: var(--r-space-2);
+}

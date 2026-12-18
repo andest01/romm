@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { search2FixturesRom } from "@/views/Gallery/Search2/Search2.fixtures";
 import {
   search2GamesContainerPositions,
-  search2GamesContainerRoms,
+  search2GamesContainerRenderedPositions,
 } from "@/views/Gallery/Search2/games/games.container";
 
 describe("search2GamesContainerPositions", () => {
@@ -12,13 +11,35 @@ describe("search2GamesContainerPositions", () => {
   });
 });
 
-describe("search2GamesContainerRoms", () => {
-  it("keeps loaded roms in position order and skips the gaps", () => {
-    const loaded = new Map([
-      [0, search2FixturesRom(10)],
-      [2, search2FixturesRom(30)],
-    ]);
-    const roms = search2GamesContainerRoms(4, (p) => loaded.get(p) ?? null);
-    expect(roms.map((rom) => rom.id)).toEqual([10, 30]);
+describe("search2GamesContainerRenderedPositions", () => {
+  it("lists every rendered position, the inclusive last one too", () => {
+    const rendered = { first: 5, last: 8 };
+
+    const positions = search2GamesContainerRenderedPositions(rendered, 100);
+
+    expect(positions).toEqual([5, 6, 7, 8]);
+  });
+
+  it("stops at the last rom when the search has shrunk", () => {
+    const rendered = { first: 0, last: 9 };
+    const romCount = 3;
+
+    const positions = search2GamesContainerRenderedPositions(
+      rendered,
+      romCount,
+    );
+
+    expect(positions).toEqual([0, 1, 2]);
+  });
+
+  it("asks for nothing when nothing is rendered", () => {
+    const nothingRendered = { first: 0, last: -1 };
+
+    const positions = search2GamesContainerRenderedPositions(
+      nothingRendered,
+      10,
+    );
+
+    expect(positions).toEqual([]);
   });
 });

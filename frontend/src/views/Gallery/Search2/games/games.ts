@@ -1,6 +1,11 @@
-import type { Component } from "vue";
+import { type Component, computed, type ShallowRef } from "vue";
 import type { LocationQueryValue } from "vue-router";
-import type { Search2GamesState } from "@/views/Gallery/Search2/Search2.interface";
+import { useResponsiveColumns } from "@/composables/useResponsiveColumns";
+import type { ItemRange } from "@/lib/structural/RVirtualScroller";
+import type {
+  Search2GamesState,
+  Search2Position,
+} from "@/views/Gallery/Search2/Search2.interface";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
 
 export interface Search2GamesGameProps {
@@ -13,25 +18,76 @@ export interface Search2GamesGameEmits {
   open: [id: Search2RomModel["id"]];
 }
 
+export interface Search2GamesDisplayEmits extends Search2GamesGameEmits {
+  rendered: [range: ItemRange];
+}
+
 export interface Search2GamesDisplayProps extends Pick<
   Search2GamesState<Search2RomModel>,
   "activeRomId" | "selectedRomIds"
 > {
-  roms: readonly Search2RomModel[];
+  positions: readonly Search2Position[];
+  romAt: (position: Search2Position) => Search2RomModel | null;
 }
 
-export type Search2GamesDisplayItem = Required<Search2GamesGameProps>;
+export interface Search2GamesDisplayRowProps extends Pick<
+  Search2GamesDisplayProps,
+  "romAt" | "activeRomId" | "selectedRomIds"
+> {
+  position: Search2Position;
+}
 
-export function search2GamesDisplayItems({
-  roms,
+export function search2GamesDisplayGame({
+  position,
+  romAt,
   activeRomId,
   selectedRomIds,
-}: Search2GamesDisplayProps): readonly Search2GamesDisplayItem[] {
-  return roms.map((rom) => ({
-    rom,
-    current: rom.id === activeRomId,
-    selected: selectedRomIds.has(rom.id),
-  }));
+}: Search2GamesDisplayRowProps): Required<Search2GamesGameProps> | null {
+  const rom = romAt(position);
+  return (
+    rom && {
+      rom,
+      current: rom.id === activeRomId,
+      selected: selectedRomIds.has(rom.id),
+    }
+  );
+}
+
+export const SEARCH2_GAMES_LIST_BODY_ATTRS = { role: "list" } as const;
+
+export const SEARCH2_GAMES_CELL_SELECTOR = ".search2-games-cell";
+
+export interface Search2GamesColumnsLayout {
+  readonly cardWidth: number;
+  readonly gap: number;
+}
+
+export interface Search2GamesDisplayHandle {
+  scrollToPosition(position: Search2Position): void;
+}
+
+export function search2GamesScrollerHandle(
+  scroller: Readonly<ShallowRef<{ scrollToIndex(index: number): void } | null>>,
+): Search2GamesDisplayHandle {
+  return {
+    scrollToPosition: (position) => scroller.value?.scrollToIndex(position),
+  };
+}
+
+export function search2GamesDisplayHandle(
+  display: Readonly<ShallowRef<Search2GamesDisplayHandle | null>>,
+): Search2GamesDisplayHandle {
+  return {
+    scrollToPosition: (position) => display.value?.scrollToPosition(position),
+  };
+}
+
+export function useSearch2GamesScrollerColumns(
+  scroller: Readonly<ShallowRef<{ containerEl: HTMLElement | null } | null>>,
+  layout: Search2GamesColumnsLayout,
+): ReturnType<typeof useResponsiveColumns> {
+  const scrollerEl = computed(() => scroller.value?.containerEl ?? null);
+  return useResponsiveColumns(scrollerEl, layout);
 }
 
 export interface Search2GamesGameAttrs {

@@ -132,7 +132,7 @@ export interface Search2GamesGetters<TRomModel extends Search2RomModel> {
   readonly source: Search2StateSource;
   readonly hasResults: boolean;
   readonly activeRom: TRomModel | null;
-  romAt(position: Search2Position): TRomModel | null;
+  readonly romAt: (position: Search2Position) => TRomModel | null;
   isSelected(id: TRomModel["id"]): boolean;
 }
 

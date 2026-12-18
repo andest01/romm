@@ -1,0 +1,10 @@
+.search2-games-table-row__pending {
+  display: flex;
+  align-items: center;
+  height: var(--search2-games-table-row-h);
+  padding: var(--r-space-1) var(--r-space-2);
+}
+
+.search2-games-table-row__pending-cell {
+  flex: 1;
+}

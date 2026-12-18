@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { RSortHeader } from "@/lib";
+import { RVirtualScroller } from "@/lib/structural/RVirtualScroller";
 import {
+  type Search2GamesDisplayEmits,
   type Search2GamesDisplayProps,
-  type Search2GamesGameEmits,
-  search2GamesDisplayItems,
+  search2GamesScrollerHandle,
 } from "@/views/Gallery/Search2/games/games";
 import {
+  SEARCH2_GAMES_TABLE_BODY_ATTRS,
   SEARCH2_GAMES_TABLE_COLUMNS,
+  SEARCH2_GAMES_TABLE_ROW_HEIGHT,
   SEARCH2_GAMES_TABLE_STYLE,
 } from "@/views/Gallery/Search2/games/table/table";
-import Search2GamesTableGame from "@/views/Gallery/Search2/games/table/table.game.vue";
+import Search2GamesTableRow from "@/views/Gallery/Search2/games/table/table.row.vue";
 
-const props = defineProps<Search2GamesDisplayProps>();
+defineProps<Search2GamesDisplayProps>();
 
-const emit = defineEmits<Search2GamesGameEmits>();
+const emit = defineEmits<Search2GamesDisplayEmits>();
 
 defineOptions({ inheritAttrs: false });
 
@@ -23,36 +26,48 @@ const { t } = useI18n();
 
 const columns = SEARCH2_GAMES_TABLE_COLUMNS;
 const tableStyle = SEARCH2_GAMES_TABLE_STYLE;
-const items = computed(() => search2GamesDisplayItems(props));
+const rowHeight = SEARCH2_GAMES_TABLE_ROW_HEIGHT;
+const bodyAttrs = SEARCH2_GAMES_TABLE_BODY_ATTRS;
+
+const scroller =
+  useTemplateRef<InstanceType<typeof RVirtualScroller>>("scroller");
+
+defineExpose(search2GamesScrollerHandle(scroller));
 </script>
 
 <template>
-  <div
+  <RVirtualScroller
+    ref="scroller"
     v-bind="$attrs"
-    role="table"
     class="search2-games-table"
     :style="tableStyle"
+    :items="positions"
+    :get-item-height="rowHeight"
+    :body-attrs="bodyAttrs"
+    @update:rendered-range="emit('rendered', $event)"
   >
-    <div role="rowgroup" class="search2-games-table__group">
-      <div role="row" class="search2-games-table__header">
-        <RSortHeader
-          v-for="column in columns"
-          :key="column.id"
-          :label="t(column.label)"
-          :hide-label="column.hideLabel"
-        />
+    <template #head>
+      <div role="rowgroup">
+        <div role="row" class="search2-games-table__header">
+          <RSortHeader
+            v-for="column in columns"
+            :key="column.id"
+            :label="t(column.label)"
+            :hide-label="column.hideLabel"
+          />
+        </div>
       </div>
-    </div>
-    <div role="rowgroup" class="search2-games-table__group">
-      <Search2GamesTableGame
-        v-for="item in items"
-        :key="item.rom.id"
-        v-bind="item"
-        :data-focus-key="item.rom.id"
+    </template>
+    <template #default="{ index }">
+      <Search2GamesTableRow
+        :position="index"
+        :rom-at="romAt"
+        :active-rom-id="activeRomId"
+        :selected-rom-ids="selectedRomIds"
         @open="emit('open', $event)"
       />
-    </div>
-  </div>
+    </template>
+  </RVirtualScroller>
 </template>
 
 <style scoped src="@/views/Gallery/Search2/games/table/table.css"></style>

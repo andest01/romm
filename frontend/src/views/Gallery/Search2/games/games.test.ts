@@ -7,7 +7,7 @@ import {
   SEARCH2_GAMES_DEFAULT_DISPLAY,
   SEARCH2_GAMES_DISPLAY_ORDER,
   SEARCH2_GAMES_DISPLAYS,
-  search2GamesDisplayItems,
+  search2GamesDisplayGame,
   search2GamesGameAttrs,
   search2GamesShown,
 } from "./games";
@@ -30,15 +30,21 @@ describe("search2GamesShown", () => {
   });
 });
 
-describe("search2GamesDisplayItems", () => {
-  it("marks the current game and the selected ones, in order", () => {
+describe("search2GamesDisplayGame", () => {
+  it("marks the current game and the selected ones", () => {
     const roms = [1, 2, 3].map((id) => search2FixturesRom(id));
+    const listing = {
+      romAt: (position: number) => roms[position] ?? null,
+      activeRomId: 2,
+      selectedRomIds: new Set([1, 2]),
+    };
+
+    const games = [0, 1, 2].map((position) =>
+      search2GamesDisplayGame({ ...listing, position }),
+    );
+
     expect(
-      search2GamesDisplayItems({
-        roms,
-        activeRomId: 2,
-        selectedRomIds: new Set([1, 2]),
-      }).map(({ rom, current, selected }) => [rom.id, current, selected]),
+      games.map((game) => [game?.rom.id, game?.current, game?.selected]),
     ).toEqual([
       [1, false, true],
       [2, true, true],
@@ -47,12 +53,27 @@ describe("search2GamesDisplayItems", () => {
   });
 
   it("marks nothing current when no game is active", () => {
-    const items = search2GamesDisplayItems({
-      roms: [search2FixturesRom(1)],
+    const rom = search2FixturesRom(1);
+
+    const game = search2GamesDisplayGame({
+      position: 0,
+      romAt: () => rom,
       activeRomId: null,
       selectedRomIds: new Set(),
     });
-    expect(items.map((item) => item.current)).toEqual([false]);
+
+    expect(game?.current).toBe(false);
+  });
+
+  it("has no game until its rom loads", () => {
+    const game = search2GamesDisplayGame({
+      position: 0,
+      romAt: () => null,
+      activeRomId: null,
+      selectedRomIds: new Set(),
+    });
+
+    expect(game).toBeNull();
   });
 });
 

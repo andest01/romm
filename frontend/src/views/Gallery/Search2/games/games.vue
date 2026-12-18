@@ -1,18 +1,24 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 import {
-  type Search2GamesGameEmits,
+  type Search2GamesDisplayEmits,
+  type Search2GamesDisplayHandle,
   type Search2GamesProps,
+  search2GamesDisplayHandle,
   search2GamesShown,
 } from "@/views/Gallery/Search2/games/games";
 
 const props = defineProps<Search2GamesProps>();
 
-const emit = defineEmits<Search2GamesGameEmits>();
+const emit = defineEmits<Search2GamesDisplayEmits>();
 
 defineOptions({ inheritAttrs: false });
 
 const shown = computed(() => search2GamesShown(props));
+
+const shownDisplay = useTemplateRef<Search2GamesDisplayHandle>("shownDisplay");
+
+defineExpose(search2GamesDisplayHandle(shownDisplay));
 </script>
 
 <template>
@@ -20,8 +26,11 @@ const shown = computed(() => search2GamesShown(props));
     <component
       :is="shown"
       v-if="shown"
+      ref="shownDisplay"
       v-bind="listing"
+      class="search2-games__display"
       @open="emit('open', $event)"
+      @rendered="emit('rendered', $event)"
     />
   </div>
 </template>

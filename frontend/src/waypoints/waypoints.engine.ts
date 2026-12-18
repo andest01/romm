@@ -62,6 +62,11 @@ export interface WaypointsOptions<W extends string> {
   home: () => W;
 }
 
+export interface WaypointsEnterOptions {
+  remembered?: boolean;
+  preventScroll?: boolean;
+}
+
 export interface Waypoints<W extends string> {
   readonly matrix: Readonly<Ref<WaypointsMatrix<W>>>;
   zonesOf(waypoint: W): WaypointsMatrix<WaypointsZone>;
@@ -73,7 +78,7 @@ export interface Waypoints<W extends string> {
   rememberedInZone(waypoint: W, zone: WaypointsZone): HTMLElement | null;
   current(): W | null;
   goTo(waypoint: W): void;
-  enter(waypoint: W, options?: { remembered?: boolean }): void;
+  enter(waypoint: W, options?: WaypointsEnterOptions): void;
   step(step: WaypointsStep): void;
   jump(direction: WaypointsDirection): void;
   transition(input: WaypointsInput, run: () => void): Promise<void>;
@@ -91,7 +96,7 @@ export function useWaypoints<W extends string>(
   const memory = useWaypointsEngineMemory(root, {
     waypointOf,
     elementOf,
-    lost: (waypoint) => enter(waypoint),
+    lost: (waypoint) => enter(waypoint, { preventScroll: true }),
   });
 
   function announceEntered(
@@ -172,11 +177,13 @@ export function useWaypoints<W extends string>(
     return waypointsEngineEntryOf(area, area, "area");
   }
 
-  function enter(waypoint: W, options: { remembered?: boolean } = {}): void {
+  function enter(waypoint: W, options: WaypointsEnterOptions = {}): void {
     const entry = peek(waypoint, options);
     if (!entry) return;
     cameFrom = current();
-    focusFromInput(entry.element);
+    focusFromInput(entry.element, {
+      preventScroll: options.preventScroll ?? false,
+    });
     arrive(waypoint);
     announceEntered(waypoint, entry.rung);
   }

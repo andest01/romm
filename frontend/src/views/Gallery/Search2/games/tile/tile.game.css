@@ -1,5 +1,7 @@
 .search2-games-tile-game {
   display: flex;
+  height: 100%;
+  overflow: hidden;
   padding: var(--r-space-1);
 }
 

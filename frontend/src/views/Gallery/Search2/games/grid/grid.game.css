@@ -1,12 +1,13 @@
 .search2-games-grid-game {
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   gap: var(--r-space-1);
+  height: 100%;
+  overflow: hidden;
   padding: var(--r-space-2);
 }
 
 .search2-games-grid-game__cover {
-  aspect-ratio: 3 / 4;
   border-radius: var(--r-radius-art);
   font-size: 32px;
 }
@@ -21,9 +22,12 @@
   font-size: var(--r-font-size-sm);
   font-weight: var(--r-font-weight-medium);
   line-height: 1.25;
+  height: 2lh;
 }
 
 .search2-games-grid-game__facts {
   color: var(--r-color-fg-muted);
   font-size: var(--r-font-size-xs);
+  line-height: var(--r-line-height-normal);
+  height: 1lh;
 }

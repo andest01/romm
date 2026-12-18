@@ -9,7 +9,7 @@ import {
   type Search2GamesGameFixturesArgs,
   search2GamesGameFixturesRom,
 } from "@/views/Gallery/Search2/games/game/game.fixtures";
-import { search2GamesDisplayItems } from "@/views/Gallery/Search2/games/games";
+import { search2GamesDisplayGame } from "@/views/Gallery/Search2/games/games";
 import { search2GamesDisplayFixturesTitle } from "@/views/Gallery/Search2/games/games.display.fixtures";
 import Search2GamesTileGame from "./tile.game.vue";
 
@@ -56,21 +56,26 @@ export const InList: Story = {
     components: { Search2GamesTileGame },
     setup: () => {
       const activeRomId = ref<number | null>(null);
-      const items = computed(() =>
-        search2GamesDisplayItems({
-          roms: SEARCH2_FIXTURES_ROMS.slice(0, 6),
-          activeRomId: activeRomId.value,
-          selectedRomIds: new Set(),
+      const roms = SEARCH2_FIXTURES_ROMS.slice(0, 6);
+      const games = computed(() =>
+        roms.flatMap((rom, position) => {
+          const game = search2GamesDisplayGame({
+            position,
+            romAt: () => rom,
+            activeRomId: activeRomId.value,
+            selectedRomIds: new Set(),
+          });
+          return game ? [game] : [];
         }),
       );
-      return { items, activeRomId };
+      return { games, activeRomId };
     },
     template: `
       <ul style="list-style: none; margin: 0; padding: 0; max-width: 360px">
-        <li v-for="item in items" :key="item.rom.id">
+        <li v-for="game in games" :key="game.rom.id">
           <Search2GamesTileGame
-            v-bind="item"
-            :data-focus-key="item.rom.id"
+            v-bind="game"
+            :data-focus-key="game.rom.id"
             @open="activeRomId = $event"
           />
         </li>

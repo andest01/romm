@@ -1,31 +1,55 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { useTemplateRef } from "vue";
+import { RVirtualScroller } from "@/lib/structural/RVirtualScroller";
 import {
+  SEARCH2_GAMES_LIST_BODY_ATTRS,
+  type Search2GamesDisplayEmits,
   type Search2GamesDisplayProps,
-  type Search2GamesGameEmits,
-  search2GamesDisplayItems,
+  search2GamesScrollerHandle,
+  useSearch2GamesScrollerColumns,
 } from "@/views/Gallery/Search2/games/games";
-import Search2GamesTileGame from "@/views/Gallery/Search2/games/tile/tile.game.vue";
+import {
+  SEARCH2_GAMES_TILE_LAYOUT,
+  SEARCH2_GAMES_TILE_LINE_HEIGHT,
+} from "@/views/Gallery/Search2/games/tile/tile";
+import Search2GamesTileCell from "@/views/Gallery/Search2/games/tile/tile.cell.vue";
 
-const props = defineProps<Search2GamesDisplayProps>();
+defineProps<Search2GamesDisplayProps>();
 
-const emit = defineEmits<Search2GamesGameEmits>();
+const emit = defineEmits<Search2GamesDisplayEmits>();
 
 defineOptions({ inheritAttrs: false });
 
-const items = computed(() => search2GamesDisplayItems(props));
+const scroller =
+  useTemplateRef<InstanceType<typeof RVirtualScroller>>("scroller");
+const layout = SEARCH2_GAMES_TILE_LAYOUT;
+const { columns } = useSearch2GamesScrollerColumns(scroller, layout);
+const lineHeight = SEARCH2_GAMES_TILE_LINE_HEIGHT;
+const bodyAttrs = SEARCH2_GAMES_LIST_BODY_ATTRS;
+
+defineExpose(search2GamesScrollerHandle(scroller));
 </script>
 
 <template>
-  <ul v-bind="$attrs" class="search2-games-tile">
-    <li v-for="item in items" :key="item.rom.id">
-      <Search2GamesTileGame
-        v-bind="item"
-        :data-focus-key="item.rom.id"
+  <RVirtualScroller
+    ref="scroller"
+    v-bind="$attrs"
+    :items="positions"
+    :per-line="columns"
+    :main-gap="layout.gap"
+    :cross-gap="layout.gap"
+    :get-item-height="lineHeight"
+    :body-attrs="bodyAttrs"
+    @update:rendered-range="emit('rendered', $event)"
+  >
+    <template #default="{ index }">
+      <Search2GamesTileCell
+        :position="index"
+        :rom-at="romAt"
+        :active-rom-id="activeRomId"
+        :selected-rom-ids="selectedRomIds"
         @open="emit('open', $event)"
       />
-    </li>
-  </ul>
+    </template>
+  </RVirtualScroller>
 </template>
-
-<style scoped src="@/views/Gallery/Search2/games/tile/tile.css"></style>

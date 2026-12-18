@@ -1,8 +1,0 @@
-.search2-games-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--r-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}

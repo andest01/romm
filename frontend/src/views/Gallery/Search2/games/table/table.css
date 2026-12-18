@@ -1,20 +1,11 @@
 .search2-games-table {
-  display: grid;
-  grid-template-columns: var(--search2-games-table-template);
-  column-gap: var(--r-space-3);
   min-width: 0;
-}
-
-.search2-games-table__group {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
 }
 
 .search2-games-table__header {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  grid-template-columns: var(--search2-games-table-template);
+  column-gap: var(--search2-games-table-column-gap);
   height: var(--r-list-header-h);
   padding: 0 var(--r-space-2);
   border-bottom: 1px solid var(--r-color-border);

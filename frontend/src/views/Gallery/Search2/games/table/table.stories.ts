@@ -3,7 +3,9 @@ import { expect, within } from "storybook/test";
 import {
   SEARCH2_GAMES_DISPLAY_FIXTURES_ARG_TYPES,
   SEARCH2_GAMES_DISPLAY_FIXTURES_ARGS,
+  SEARCH2_GAMES_DISPLAY_FIXTURES_LOADING_ARGS,
   type Search2GamesDisplayFixturesArgs,
+  search2GamesDisplayFixturesLoadingPlay,
   search2GamesDisplayFixturesPlay,
   search2GamesDisplayFixturesRender,
 } from "@/views/Gallery/Search2/games/games.display.fixtures";
@@ -28,4 +30,11 @@ export const Default: Story = {
     ).toEqual(["Cover", "Title", "Platform"]);
     await search2GamesDisplayFixturesPlay(context);
   },
+};
+
+export const Loading: Story = {
+  args: SEARCH2_GAMES_DISPLAY_FIXTURES_LOADING_ARGS,
+  play: search2GamesDisplayFixturesLoadingPlay(
+    ".search2-games-table-row__pending",
+  ),
 };

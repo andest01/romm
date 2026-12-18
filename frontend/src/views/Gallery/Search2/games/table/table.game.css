@@ -1,9 +1,9 @@
 .search2-games-table-game {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  grid-template-columns: var(--search2-games-table-template);
+  column-gap: var(--search2-games-table-column-gap);
   align-items: center;
-  min-height: 48px;
+  height: var(--search2-games-table-row-h);
   padding: var(--r-space-1) var(--r-space-2);
 }
 
