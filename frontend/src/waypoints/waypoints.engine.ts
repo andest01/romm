@@ -62,11 +62,6 @@ export interface WaypointsOptions<W extends string> {
   home: () => W;
 }
 
-export interface WaypointsEnterOptions {
-  remembered?: boolean;
-  preventScroll?: boolean;
-}
-
 export interface Waypoints<W extends string> {
   readonly matrix: Readonly<Ref<WaypointsMatrix<W>>>;
   zonesOf(waypoint: W): WaypointsMatrix<WaypointsZone>;
@@ -78,9 +73,10 @@ export interface Waypoints<W extends string> {
   rememberedInZone(waypoint: W, zone: WaypointsZone): HTMLElement | null;
   current(): W | null;
   goTo(waypoint: W): void;
-  enter(waypoint: W, options?: WaypointsEnterOptions): void;
+  enter(waypoint: W, options?: { remembered?: boolean }): void;
   step(step: WaypointsStep): void;
   jump(direction: WaypointsDirection): void;
+  arrow(from: HTMLElement, direction: WaypointsDirection): boolean;
   transition(input: WaypointsInput, run: () => void): Promise<void>;
 }
 
@@ -96,7 +92,7 @@ export function useWaypoints<W extends string>(
   const memory = useWaypointsEngineMemory(root, {
     waypointOf,
     elementOf,
-    lost: (waypoint) => enter(waypoint, { preventScroll: true }),
+    lost: (waypoint) => enter(waypoint),
   });
 
   function announceEntered(
@@ -177,13 +173,11 @@ export function useWaypoints<W extends string>(
     return waypointsEngineEntryOf(area, area, "area");
   }
 
-  function enter(waypoint: W, options: WaypointsEnterOptions = {}): void {
+  function enter(waypoint: W, options: { remembered?: boolean } = {}): void {
     const entry = peek(waypoint, options);
     if (!entry) return;
     cameFrom = current();
-    focusFromInput(entry.element, {
-      preventScroll: options.preventScroll ?? false,
-    });
+    focusFromInput(entry.element);
     arrive(waypoint);
     announceEntered(waypoint, entry.rung);
   }
@@ -260,18 +254,22 @@ export function useWaypoints<W extends string>(
     );
   }
 
+  function arrow(from: HTMLElement, direction: WaypointsDirection): boolean {
+    const at = waypointOf(from);
+    const area = at === null ? null : elementOf(at);
+    if (at === null || !area) return false;
+    void transition({ kind: "arrow", direction }, () =>
+      moveFrom(from, at, area, direction),
+    );
+    return true;
+  }
+
   function onArrow(event: KeyboardEvent): void {
     const active = document.activeElement;
     if (!(active instanceof HTMLElement)) return;
     const direction = waypointsEngineClaimsArrow(event, active);
     if (direction === null) return;
-    const at = waypointOf(active);
-    const area = at === null ? null : elementOf(at);
-    if (at === null || !area) return;
-    event.preventDefault();
-    void transition({ kind: "arrow", direction }, () =>
-      moveFrom(active, at, area, direction),
-    );
+    if (arrow(active, direction)) event.preventDefault();
   }
 
   function moveFrom(
@@ -375,6 +373,7 @@ export function useWaypoints<W extends string>(
     enter,
     step,
     jump,
+    arrow,
     transition,
   };
 

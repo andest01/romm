@@ -243,9 +243,7 @@ export const Default: Story = {
         await withInput("key", async () => {
           await waitFor(() => expect(frame(games).opacity).toBe("1"));
           await expect(corners(games).borderTopWidth).toBe("3px");
-          await waitFor(() =>
-            expect(Number(getComputedStyle(query).opacity)).toBeLessThan(1),
-          );
+          await expect(getComputedStyle(query).opacity).toBe("1");
           await expect(frame(query).opacity).toBe("0");
         });
       },

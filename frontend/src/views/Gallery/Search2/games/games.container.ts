@@ -1,13 +1,10 @@
-import { type ShallowRef, shallowRef, watch } from "vue";
+import { readonly, type ShallowRef, shallowRef, watch } from "vue";
 import type { ItemRange } from "@/lib/structural/RVirtualScroller";
 import type {
   Search2Position,
   Search2ResultSet,
 } from "@/views/Gallery/Search2/Search2.interface";
-import type {
-  Search2GamesDisplayHandle,
-  Search2GamesProps,
-} from "@/views/Gallery/Search2/games/games";
+import type { Search2GamesProps } from "@/views/Gallery/Search2/games/games";
 import Search2GamesGrid from "@/views/Gallery/Search2/games/grid/grid.vue";
 import Search2GamesTable from "@/views/Gallery/Search2/games/table/table.vue";
 import Search2GamesTile from "@/views/Gallery/Search2/games/tile/tile.vue";
@@ -33,31 +30,31 @@ export function search2GamesContainerRenderedPositions(
   );
 }
 
-export function useSearch2GamesContainerRevealEdge(
-  games: Readonly<ShallowRef<Search2GamesDisplayHandle | null>>,
-  romCount: () => number,
-): (edge: "first" | "last") => void {
-  return (edge) =>
-    games.value?.scrollToPosition(edge === "first" ? 0 : romCount() - 1);
-}
-
 export interface Search2GamesContainerWindows {
   readonly results: Search2ResultSet | null;
   requestWindows(positions: Iterable<Search2Position>): void;
 }
 
+export interface Search2GamesContainerRenderedWindows {
+  readonly rendered: Readonly<ShallowRef<ItemRange>>;
+  onRendered(range: ItemRange): void;
+}
+
 export function useSearch2GamesContainerRenderedWindows(
   games: Search2GamesContainerWindows,
   romCount: () => number,
-): (rendered: ItemRange) => void {
-  const lastRendered = shallowRef<ItemRange>({ first: 0, last: -1 });
+): Search2GamesContainerRenderedWindows {
+  const rendered = shallowRef<ItemRange>({ first: 0, last: -1 });
   const request = () =>
     games.requestWindows(
-      search2GamesContainerRenderedPositions(lastRendered.value, romCount()),
+      search2GamesContainerRenderedPositions(rendered.value, romCount()),
     );
   watch(() => games.results, request);
-  return (rendered) => {
-    lastRendered.value = rendered;
-    request();
+  return {
+    rendered: readonly(rendered),
+    onRendered: (range) => {
+      rendered.value = range;
+      request();
+    },
   };
 }

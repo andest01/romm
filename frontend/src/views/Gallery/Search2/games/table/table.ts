@@ -41,8 +41,6 @@ export const SEARCH2_GAMES_TABLE_TEMPLATE = SEARCH2_GAMES_TABLE_COLUMNS.map(
 
 export const SEARCH2_GAMES_TABLE_ROW_HEIGHT = 48;
 
-export const SEARCH2_GAMES_TABLE_BODY_ATTRS = { role: "table" } as const;
-
 export const SEARCH2_GAMES_TABLE_STYLE = {
   "--search2-games-table-template": SEARCH2_GAMES_TABLE_TEMPLATE,
   "--search2-games-table-column-gap": "var(--r-space-3)",

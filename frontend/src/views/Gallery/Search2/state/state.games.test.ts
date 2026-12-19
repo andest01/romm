@@ -166,12 +166,24 @@ describe("useSearch2StateGames", () => {
     expect(games.positionOf(2)).toBe(1);
   });
 
-  it("forgets positions when a new search starts", async () => {
+  it("keeps the last games while a new search loads", async () => {
+    games.startSearch({});
+    fake.searches[0]?.resolve(page(10));
+    await settle();
+
+    games.startSearch({});
+
+    expect(games.results?.total).toBe(10);
+    expect(games.romAt(0)?.id).toBe(1);
+    expect(games.positionOf(1)).toBe(0);
+  });
+
+  it("replaces the last games when the new results land", async () => {
     games.startSearch({});
     fake.searches[0]?.resolve(page(10));
     await settle();
     games.startSearch({});
-    expect(games.positionOf(1)).toBeNull();
+
     fake.searches[1]?.resolve({
       total: 2,
       char_index: {},
@@ -179,7 +191,34 @@ describe("useSearch2StateGames", () => {
       items: romsFor([7, 1]),
     });
     await settle();
+
+    expect(games.romAt(0)?.id).toBe(7);
+    expect(games.romAt(2)).toBeNull();
     expect(games.positionOf(1)).toBe(1);
+  });
+
+  it("asks for no windows while a new search loads", async () => {
+    games.startSearch({});
+    fake.searches[0]?.resolve(page(200));
+    await settle();
+    games.startSearch({});
+
+    games.requestWindows([80]);
+
+    expect(fake.windows).toHaveLength(0);
+  });
+
+  it("clears the games when a search fails", async () => {
+    games.startSearch({});
+    fake.searches[0]?.resolve(page(10));
+    await settle();
+    games.startSearch({});
+
+    fake.searches[1]?.reject(new Error("offline"));
+    await settle();
+
+    expect(games.results).toBeNull();
+    expect(games.romAt(0)).toBeNull();
   });
 
   it("sets selection the same way however often it is asked", () => {

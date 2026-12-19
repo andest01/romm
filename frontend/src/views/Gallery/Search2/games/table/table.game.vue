@@ -34,7 +34,7 @@ const columns = SEARCH2_GAMES_TABLE_COLUMNS;
     <span
       v-for="column in columns"
       :key="column.id"
-      role="cell"
+      role="gridcell"
       class="search2-games-table-game__cell"
     >
       <component

@@ -79,13 +79,16 @@ describe("search2GamesDisplayGame", () => {
 
 describe("search2GamesGameAttrs", () => {
   it("sets nothing for a plain game", () => {
-    expect(search2GamesGameAttrs({})).toEqual({ root: {}, open: {} });
+    expect(search2GamesGameAttrs({})).toEqual({
+      root: {},
+      open: { tabindex: -1 },
+    });
   });
 
   it("marks a current, selected game on the root and the open button", () => {
     expect(search2GamesGameAttrs({ current: true, selected: true })).toEqual({
       root: { "data-current": "", "data-selected": "" },
-      open: { "aria-current": "true" },
+      open: { tabindex: -1, "aria-current": "true" },
     });
   });
 });

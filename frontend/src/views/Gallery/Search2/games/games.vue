@@ -27,10 +27,11 @@ defineExpose(search2GamesDisplayHandle(shownDisplay));
       :is="shown"
       v-if="shown"
       ref="shownDisplay"
-      v-bind="listing"
+      v-bind="{ ...listAttrs, ...listing }"
       class="search2-games__display"
       @open="emit('open', $event)"
       @rendered="emit('rendered', $event)"
+      @visible="emit('visible', $event)"
     />
   </div>
 </template>

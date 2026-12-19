@@ -23,7 +23,7 @@ const meta: Meta<Search2GamesGameFixturesArgs> = {
       return { args, rom, tableStyle };
     },
     template: `
-      <div role="table" :style="tableStyle">
+      <div role="grid" :style="tableStyle">
         <Search2GamesTableGame
           :rom="rom"
           :current="args.current"

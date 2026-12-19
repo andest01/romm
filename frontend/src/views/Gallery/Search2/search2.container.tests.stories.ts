@@ -1,5 +1,6 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { SEARCH2_COLLECTION_DETAILS_A11Y_PARAMETERS } from "@/views/Gallery/Search2/details/collection-details/collection-details.a11y";
+import { search2GamesItemId } from "@/views/Gallery/Search2/games/games.list";
 import { useSearch2State } from "./Search2.state";
 import * as Container from "./search2.container.stories";
 
@@ -25,6 +26,18 @@ const sizeTestFrame = async (width: number, height: number) => {
   if (resized) await new Promise((done) => setTimeout(done, 50));
 };
 
+const cellsPerLine = (list: HTMLElement) =>
+  list
+    .querySelector(`#${search2GamesItemId(0)}`)
+    ?.closest('[role="row"]')
+    ?.querySelectorAll('[role="gridcell"]').length ?? 1;
+
+const keyedPosition = (list: HTMLElement) =>
+  Number(list.getAttribute("aria-activedescendant")?.split("-").at(-1));
+
+const focused = () =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
 const frames = async (count: number) => {
   for (let i = 0; i < count; i++) {
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
@@ -38,28 +51,70 @@ export const DetailsFocus: Story = {
     const search2 = useSearch2State();
     const details = () =>
       canvas.queryByRole("complementary", { name: "Details" });
-    const tile = await canvas.findByRole(
+    await canvas.findByRole(
       "button",
       { name: "Star Courier" },
       { timeout: 5000 },
     );
+    const list = canvas.getByRole("grid", { name: "Games" });
     const first = search2.games.romAt(0);
     if (!first) throw new Error("no first game");
 
-    await step("Opening with focus stay leaves focus on the tile", async () => {
-      tile.focus();
+    await step("Opening with focus stay leaves focus on the list", async () => {
+      list.focus();
       search2.openGame(first.id, { detailsFocus: "stay" });
       await waitFor(() => expect(details()).not.toBeNull());
       await frames(3);
-      await expect(document.activeElement).toBe(tile);
+      await expect(document.activeElement).toBe(list);
     });
 
     await step("A later opening without a push follows again", async () => {
       search2.details.setDetailsStatus("hidden");
       await waitFor(() => expect(details()).toBeNull());
-      tile.focus();
+      list.focus();
       search2.openGame(first.id);
       await waitFor(() => expect(details()).toHaveFocus());
+    });
+  },
+};
+
+export const DetailsRoundTrip: Story = {
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame(1280, 800);
+    const canvas = within(canvasElement);
+    const search2 = useSearch2State();
+    await canvas.findByRole(
+      "button",
+      { name: "Star Courier" },
+      { timeout: 5000 },
+    );
+    const list = canvas.getByRole("grid", { name: "Games" });
+    const details = () =>
+      canvas.getByRole("complementary", { name: "Details" });
+    const first = search2.games.romAt(0);
+    if (!first) throw new Error("no first game");
+    search2.openGame(first.id, { detailsFocus: "stay" });
+    await waitFor(() => expect(details()).toBeVisible());
+    list.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const perLine = cellsPerLine(list);
+
+    await step("Right from the last column enters the details", async () => {
+      await userEvent.keyboard("{ArrowRight}".repeat(perLine));
+
+      await waitFor(() => expect(details()).toContainElement(focused()));
+    });
+
+    await step("Left from the details returns to the games", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+
+      await waitFor(() => expect(document.activeElement).toBe(list));
+    });
+
+    await step("Right enters the details again", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+
+      await waitFor(() => expect(details()).toContainElement(focused()));
     });
   },
 };
@@ -103,19 +158,67 @@ export const Harness: Story = {
       display.scrollTop = 0;
     });
 
-    await step("Ctrl+End focuses the last game, unmounted or not", async () => {
-      const first = await canvas.findByRole("button", { name: "Star Courier" });
-      first.focus();
-
-      await userEvent.keyboard("{Control>}{End}{/Control}");
-
-      await waitFor(
+    const list = canvas.getByRole("grid", { name: "Games" });
+    const keyedAt = (position: number) =>
+      waitFor(
         () =>
-          expect(document.activeElement).toHaveAccessibleName(
-            "Grand Dawn of Velvet Circuit",
+          expect(list).toHaveAttribute(
+            "aria-activedescendant",
+            search2GamesItemId(position),
           ),
         { timeout: 5000 },
       );
+
+    await step("The first key lands on the first visible game", async () => {
+      await canvas.findByRole("button", { name: "Star Courier" });
+      list.focus();
+
+      await userEvent.keyboard("{ArrowRight}");
+
+      await keyedAt(0);
+    });
+
+    await step("Arrows move by item and by line", async () => {
+      const perLine = cellsPerLine(list);
+
+      await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+
+      await keyedAt(1 + perLine);
+      await expect(document.activeElement).toBe(list);
+    });
+
+    await step("PageDown moves a screen of lines", async () => {
+      const perLine = cellsPerLine(list);
+
+      await userEvent.keyboard("{Home}{PageDown}");
+
+      await waitFor(async () => {
+        const position = keyedPosition(list);
+        await expect(position).toBeGreaterThan(perLine);
+        await expect(position % perLine).toBe(0);
+      });
+    });
+
+    await step("End reaches the last game, unmounted or not", async () => {
+      await userEvent.keyboard("{End}");
+
+      await keyedAt(1799);
+      await expect(
+        canvas.getByRole("button", { name: "Grand Dawn of Velvet Circuit" }),
+      ).toBeInTheDocument();
+    });
+
+    await step("Home returns to the first game", async () => {
+      await userEvent.keyboard("{Home}");
+
+      await keyedAt(0);
+    });
+
+    await step("Holding down keeps focus on the list", async () => {
+      await userEvent.keyboard("{ArrowDown>30/}");
+
+      await waitFor(() => expect(keyedPosition(list)).toBeGreaterThan(0));
+      await expect(document.activeElement).toBe(list);
     });
 
     await step("Typing searches through the store", async () => {

@@ -96,10 +96,6 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
     wanted.value = [];
     const next = epoch.value + 1;
     epoch.value = next;
-    results.value = null;
-    byPosition.value = new Map();
-    positions.value = new Map();
-    windows.value = new Map([[0, "pending"]]);
     gamesLoadingState.value = "loading";
     gamesError.value = null;
     return next;
@@ -130,12 +126,17 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   function receiveResults(next: Search2ResultSet) {
     if (isStale(next.epoch)) return;
     results.value = next;
+    byPosition.value = new Map();
     positions.value = search2StateGamesPositionsIndex(next.rom_id_index);
+    windows.value = new Map([[0, "pending"]]);
     gamesLoadingState.value = "success";
   }
 
   function failResults(at: number, error: string) {
     if (isStale(at)) return;
+    results.value = null;
+    byPosition.value = new Map();
+    positions.value = new Map();
     windows.value = new Map();
     gamesLoadingState.value = "error";
     gamesError.value = error;
@@ -165,7 +166,7 @@ export const useSearch2StateGames = defineStore("search2Games", () => {
   }
 
   function requestWindows(positions: Iterable<Search2Position>) {
-    if (!results.value) return;
+    if (!results.value || gamesLoadingState.value === "loading") return;
     wanted.value = search2StateGamesWindowsWanted(
       positions,
       total.value,

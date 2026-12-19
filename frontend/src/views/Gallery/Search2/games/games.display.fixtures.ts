@@ -96,6 +96,7 @@ export function search2GamesDisplayFixturesRender(
           :rom-at="romAt"
           :active-rom-id="activeRomId"
           :selected-rom-ids="selectedRomIds"
+          :key-position="null"
           @open="open"
         />
       </div>`,

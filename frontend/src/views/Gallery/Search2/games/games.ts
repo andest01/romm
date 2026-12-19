@@ -1,12 +1,16 @@
 import { type Component, computed, type ShallowRef } from "vue";
 import type { LocationQueryValue } from "vue-router";
 import { useResponsiveColumns } from "@/composables/useResponsiveColumns";
-import type { ItemRange } from "@/lib/structural/RVirtualScroller";
+import type {
+  ItemRange,
+  ScrollToIndexOptions,
+} from "@/lib/structural/RVirtualScroller";
 import type {
   Search2GamesState,
   Search2Position,
 } from "@/views/Gallery/Search2/Search2.interface";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
+import type { Search2GamesListAttrs } from "@/views/Gallery/Search2/games/games.list";
 
 export interface Search2GamesGameProps {
   rom: Search2RomModel;
@@ -20,6 +24,7 @@ export interface Search2GamesGameEmits {
 
 export interface Search2GamesDisplayEmits extends Search2GamesGameEmits {
   rendered: [range: ItemRange];
+  visible: [range: ItemRange];
 }
 
 export interface Search2GamesDisplayProps extends Pick<
@@ -28,11 +33,12 @@ export interface Search2GamesDisplayProps extends Pick<
 > {
   positions: readonly Search2Position[];
   romAt: (position: Search2Position) => Search2RomModel | null;
+  keyPosition: Search2Position | null;
 }
 
 export interface Search2GamesDisplayRowProps extends Pick<
   Search2GamesDisplayProps,
-  "romAt" | "activeRomId" | "selectedRomIds"
+  "romAt" | "activeRomId" | "selectedRomIds" | "keyPosition"
 > {
   position: Search2Position;
 }
@@ -42,7 +48,10 @@ export function search2GamesDisplayGame({
   romAt,
   activeRomId,
   selectedRomIds,
-}: Search2GamesDisplayRowProps): Required<Search2GamesGameProps> | null {
+}: Omit<
+  Search2GamesDisplayRowProps,
+  "keyPosition"
+>): Required<Search2GamesGameProps> | null {
   const rom = romAt(position);
   return (
     rom && {
@@ -53,24 +62,34 @@ export function search2GamesDisplayGame({
   );
 }
 
-export const SEARCH2_GAMES_LIST_BODY_ATTRS = { role: "list" } as const;
-
-export const SEARCH2_GAMES_CELL_SELECTOR = ".search2-games-cell";
-
 export interface Search2GamesColumnsLayout {
   readonly cardWidth: number;
   readonly gap: number;
 }
 
 export interface Search2GamesDisplayHandle {
-  scrollToPosition(position: Search2Position): void;
+  reveal(position: Search2Position): void;
+  perLine(): number;
 }
 
+interface Search2GamesScroller {
+  scrollToIndex(index: number, options?: ScrollToIndexOptions): void;
+}
+
+export const SEARCH2_GAMES_REVEAL: Readonly<ScrollToIndexOptions> = {
+  block: "center",
+  behavior: "instant",
+  glideMs: 0,
+};
+
 export function search2GamesScrollerHandle(
-  scroller: Readonly<ShallowRef<{ scrollToIndex(index: number): void } | null>>,
+  scroller: Readonly<ShallowRef<Search2GamesScroller | null>>,
+  perLine: () => number,
 ): Search2GamesDisplayHandle {
   return {
-    scrollToPosition: (position) => scroller.value?.scrollToIndex(position),
+    reveal: (position) =>
+      scroller.value?.scrollToIndex(position, SEARCH2_GAMES_REVEAL),
+    perLine,
   };
 }
 
@@ -78,7 +97,8 @@ export function search2GamesDisplayHandle(
   display: Readonly<ShallowRef<Search2GamesDisplayHandle | null>>,
 ): Search2GamesDisplayHandle {
   return {
-    scrollToPosition: (position) => display.value?.scrollToPosition(position),
+    reveal: (position) => display.value?.reveal(position),
+    perLine: () => display.value?.perLine() ?? 1,
   };
 }
 
@@ -92,7 +112,7 @@ export function useSearch2GamesScrollerColumns(
 
 export interface Search2GamesGameAttrs {
   root: { "data-current"?: ""; "data-selected"?: "" };
-  open: { "aria-current"?: "true" };
+  open: { tabindex: -1; "aria-current"?: "true" };
 }
 
 export function search2GamesGameAttrs({
@@ -104,7 +124,7 @@ export function search2GamesGameAttrs({
       ...(current && { "data-current": "" }),
       ...(selected && { "data-selected": "" }),
     },
-    open: { ...(current && { "aria-current": "true" }) },
+    open: { tabindex: -1, ...(current && { "aria-current": "true" }) },
   };
 }
 
@@ -172,6 +192,7 @@ export interface Search2GamesProps {
   displays: { readonly [Id in Search2GamesDisplay]?: Component };
   fallback?: Component | undefined;
   listing?: Search2GamesDisplayProps | undefined;
+  listAttrs?: Search2GamesListAttrs | undefined;
 }
 
 export function search2GamesShown({

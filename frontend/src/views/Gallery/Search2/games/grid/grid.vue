@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
+import { useI18n } from "vue-i18n";
 import { RVirtualScroller } from "@/lib/structural/RVirtualScroller";
 import {
-  SEARCH2_GAMES_LIST_BODY_ATTRS,
   type Search2GamesDisplayEmits,
   type Search2GamesDisplayProps,
   search2GamesScrollerHandle,
   useSearch2GamesScrollerColumns,
 } from "@/views/Gallery/Search2/games/games";
+import { SEARCH2_GAMES_LINE_ATTRS } from "@/views/Gallery/Search2/games/games.list";
 import {
   SEARCH2_GAMES_GRID_LAYOUT,
   search2GamesGridLineHeight,
@@ -30,22 +31,25 @@ const { columns, usableWidth } = useSearch2GamesScrollerColumns(
 const lineHeight = computed(() =>
   search2GamesGridLineHeight(usableWidth.value, columns.value),
 );
-const bodyAttrs = SEARCH2_GAMES_LIST_BODY_ATTRS;
+const { t } = useI18n();
 
-defineExpose(search2GamesScrollerHandle(scroller));
+defineExpose(search2GamesScrollerHandle(scroller, () => columns.value));
 </script>
 
 <template>
   <RVirtualScroller
     ref="scroller"
     v-bind="$attrs"
+    role="grid"
+    :aria-label="t('common.games')"
+    :line-attrs="SEARCH2_GAMES_LINE_ATTRS"
     :items="positions"
     :per-line="columns"
     :main-gap="layout.gap"
     :cross-gap="layout.gap"
     :get-item-height="lineHeight"
-    :body-attrs="bodyAttrs"
     @update:rendered-range="emit('rendered', $event)"
+    @update:visible-range="emit('visible', $event)"
   >
     <template #default="{ index }">
       <Search2GamesGridCell
@@ -53,6 +57,7 @@ defineExpose(search2GamesScrollerHandle(scroller));
         :rom-at="romAt"
         :active-rom-id="activeRomId"
         :selected-rom-ids="selectedRomIds"
+        :key-position="keyPosition"
         @open="emit('open', $event)"
       />
     </template>

@@ -9,7 +9,6 @@ import {
   search2GamesScrollerHandle,
 } from "@/views/Gallery/Search2/games/games";
 import {
-  SEARCH2_GAMES_TABLE_BODY_ATTRS,
   SEARCH2_GAMES_TABLE_COLUMNS,
   SEARCH2_GAMES_TABLE_ROW_HEIGHT,
   SEARCH2_GAMES_TABLE_STYLE,
@@ -27,24 +26,25 @@ const { t } = useI18n();
 const columns = SEARCH2_GAMES_TABLE_COLUMNS;
 const tableStyle = SEARCH2_GAMES_TABLE_STYLE;
 const rowHeight = SEARCH2_GAMES_TABLE_ROW_HEIGHT;
-const bodyAttrs = SEARCH2_GAMES_TABLE_BODY_ATTRS;
 
 const scroller =
   useTemplateRef<InstanceType<typeof RVirtualScroller>>("scroller");
 
-defineExpose(search2GamesScrollerHandle(scroller));
+defineExpose(search2GamesScrollerHandle(scroller, () => 1));
 </script>
 
 <template>
   <RVirtualScroller
     ref="scroller"
     v-bind="$attrs"
+    role="grid"
+    :aria-label="t('common.games')"
     class="search2-games-table"
     :style="tableStyle"
     :items="positions"
     :get-item-height="rowHeight"
-    :body-attrs="bodyAttrs"
     @update:rendered-range="emit('rendered', $event)"
+    @update:visible-range="emit('visible', $event)"
   >
     <template #head>
       <div role="rowgroup">
@@ -64,6 +64,7 @@ defineExpose(search2GamesScrollerHandle(scroller));
         :rom-at="romAt"
         :active-rom-id="activeRomId"
         :selected-rom-ids="selectedRomIds"
+        :key-position="keyPosition"
         @open="emit('open', $event)"
       />
     </template>

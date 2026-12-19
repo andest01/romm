@@ -11,4 +11,5 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--r-space-3) var(--r-row-pad);
+  scroll-padding-block: 40px;
 }

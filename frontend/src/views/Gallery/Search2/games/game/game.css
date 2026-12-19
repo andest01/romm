@@ -29,11 +29,13 @@
     color-mix(in srgb, var(--r-color-focus) 55%, transparent);
 }
 
-.search2-games-game:has(.search2-games-game__open:focus-visible):where(
-    html:not([data-input]) *,
-    html[data-input="key"] *,
-    html[data-input="pad"] *
-  ) {
+:where(html:not([data-input]), html[data-input="key"], html[data-input="pad"])
+  [data-search2-games-list]:focus-visible
+  [data-key-position]
+  .search2-games-game,
+:where(html:not([data-input]), html[data-input="key"], html[data-input="pad"])
+  [data-search2-games-list]:focus-visible
+  .search2-games-game[data-key-position] {
   box-shadow: inset 0 0 0 var(--r-focus-ring-width) var(--r-color-focus);
 }
 
