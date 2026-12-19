@@ -1,0 +1,25 @@
+.search2-games-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r-space-3);
+  box-sizing: border-box;
+  height: 100%;
+  padding-inline: var(--r-space-3);
+  border-bottom: 1px solid var(--r-color-border);
+  background:
+    linear-gradient(var(--r-color-bg-elevated), var(--r-color-bg-elevated)),
+    var(--r-color-bg);
+  color: var(--r-color-fg);
+}
+
+.search2-games-section-head__label {
+  font-size: var(--r-font-size-lg);
+  font-weight: var(--r-font-weight-semibold);
+}
+
+.search2-games-section-head__count {
+  color: var(--r-color-fg-secondary);
+  font-size: var(--r-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}

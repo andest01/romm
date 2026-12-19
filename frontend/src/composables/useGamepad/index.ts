@@ -341,17 +341,20 @@ export function useGamepad() {
               if (!gameOwnsInput) {
                 const suppressed =
                   overlayOverGame && !OVERLAY_SAFE_BUTTONS.has(i);
-                if (binding) dispatchKey(binding);
-                else if (!actionsDisabled && !suppressed) action?.();
                 // Fire the CustomEvent on every press edge so views can
-                // bind to buttons we don't otherwise reserve.
-                if (!suppressed) {
-                  window.dispatchEvent(
+                // bind to buttons we don't otherwise reserve. A view that
+                // calls preventDefault claims the press from the action.
+                const claimed =
+                  !suppressed &&
+                  !window.dispatchEvent(
                     new CustomEvent("gamepad:buttondown", {
+                      cancelable: true,
                       detail: { index: i, name: BUTTON_NAMES[i] },
                     }),
                   );
-                }
+                if (binding) dispatchKey(binding);
+                else if (!actionsDisabled && !suppressed && !claimed)
+                  action?.();
               }
               prev.pressed = true;
               prev.nextRepeatAt = t + INITIAL_DELAY_MS;

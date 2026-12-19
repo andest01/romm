@@ -1,16 +1,14 @@
 import { type Component, computed, type ShallowRef } from "vue";
 import type { LocationQueryValue } from "vue-router";
 import { useResponsiveColumns } from "@/composables/useResponsiveColumns";
-import type {
-  ItemRange,
-  ScrollToIndexOptions,
-} from "@/lib/structural/RVirtualScroller";
+import type { ItemRange } from "@/lib/structural/RVirtualScroller";
 import type {
   Search2GamesState,
   Search2Position,
 } from "@/views/Gallery/Search2/Search2.interface";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
 import type { Search2GamesListAttrs } from "@/views/Gallery/Search2/games/games.list";
+import type { Search2GamesSectionLayout } from "@/views/Gallery/Search2/games/games.sections";
 
 export interface Search2GamesGameProps {
   rom: Search2RomModel;
@@ -32,6 +30,7 @@ export interface Search2GamesDisplayProps extends Pick<
   "activeRomId" | "selectedRomIds"
 > {
   positions: readonly Search2Position[];
+  sectionLayout?: Search2GamesSectionLayout | undefined;
   romAt: (position: Search2Position) => Search2RomModel | null;
   keyPosition: Search2Position | null;
 }
@@ -65,41 +64,6 @@ export function search2GamesDisplayGame({
 export interface Search2GamesColumnsLayout {
   readonly cardWidth: number;
   readonly gap: number;
-}
-
-export interface Search2GamesDisplayHandle {
-  reveal(position: Search2Position): void;
-  perLine(): number;
-}
-
-interface Search2GamesScroller {
-  scrollToIndex(index: number, options?: ScrollToIndexOptions): void;
-}
-
-export const SEARCH2_GAMES_REVEAL: Readonly<ScrollToIndexOptions> = {
-  block: "center",
-  behavior: "instant",
-  glideMs: 0,
-};
-
-export function search2GamesScrollerHandle(
-  scroller: Readonly<ShallowRef<Search2GamesScroller | null>>,
-  perLine: () => number,
-): Search2GamesDisplayHandle {
-  return {
-    reveal: (position) =>
-      scroller.value?.scrollToIndex(position, SEARCH2_GAMES_REVEAL),
-    perLine,
-  };
-}
-
-export function search2GamesDisplayHandle(
-  display: Readonly<ShallowRef<Search2GamesDisplayHandle | null>>,
-): Search2GamesDisplayHandle {
-  return {
-    reveal: (position) => display.value?.reveal(position),
-    perLine: () => display.value?.perLine() ?? 1,
-  };
 }
 
 export function useSearch2GamesScrollerColumns(

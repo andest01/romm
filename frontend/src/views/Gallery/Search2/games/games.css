@@ -13,3 +13,8 @@
   padding: var(--r-space-3) var(--r-row-pad);
   scroll-padding-block: 40px;
 }
+
+.search2-games > .search2-games__display[data-sections] {
+  padding-block-start: 0;
+  scroll-padding-block-start: 0;
+}

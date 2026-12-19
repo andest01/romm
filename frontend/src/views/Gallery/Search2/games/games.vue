@@ -2,11 +2,13 @@
 import { computed, useTemplateRef } from "vue";
 import {
   type Search2GamesDisplayEmits,
-  type Search2GamesDisplayHandle,
   type Search2GamesProps,
-  search2GamesDisplayHandle,
   search2GamesShown,
 } from "@/views/Gallery/Search2/games/games";
+import {
+  type Search2GamesDisplayHandle,
+  search2GamesDisplayHandle,
+} from "@/views/Gallery/Search2/games/games.handle";
 
 const props = defineProps<Search2GamesProps>();
 

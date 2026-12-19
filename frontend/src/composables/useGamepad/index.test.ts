@@ -270,6 +270,18 @@ describe("useGamepad", () => {
 
       expect(router.push).toHaveBeenCalledWith("/");
     });
+
+    it("leaves the sections alone when a view claims the press", () => {
+      route.path = "/platform/12";
+      const claim = (event: Event) => event.preventDefault();
+      window.addEventListener("gamepad:buttondown", claim);
+      installOnMouse(padHolding(PAD_BUTTON.rb));
+
+      step();
+
+      window.removeEventListener("gamepad:buttondown", claim);
+      expect(router.push).not.toHaveBeenCalled();
+    });
   });
 
   describe("A", () => {

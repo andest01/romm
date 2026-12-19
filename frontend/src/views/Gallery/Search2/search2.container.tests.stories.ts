@@ -297,3 +297,62 @@ export const Harness: Story = {
     });
   },
 };
+
+const pressBumper = (name: "lb" | "rb") => {
+  const event = new CustomEvent("gamepad:buttondown", {
+    cancelable: true,
+    detail: { index: name === "lb" ? 4 : 5, name },
+  });
+  window.dispatchEvent(event);
+  return event;
+};
+
+const expectHeadPinned = async (canvasElement: HTMLElement, label: string) => {
+  const scroller = canvasElement.querySelector<HTMLElement>(
+    ".search2-games__display",
+  );
+  if (!scroller) throw new Error("display did not render");
+  await waitFor(() => {
+    const head = canvasElement.querySelector(`[data-section-head="${label}"]`);
+    if (!head) throw new Error(`no ${label} header`);
+    const gap =
+      head.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    return expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+  });
+};
+
+export const SectionSkips: Story = {
+  args: { sections: true, skipMotion: "cut" },
+  play: async ({ canvasElement, step }) => {
+    await sizeTestFrame(1280, 800);
+    const canvas = within(canvasElement);
+    const search2 = useSearch2State();
+    await waitFor(
+      () =>
+        expect(
+          canvasElement.querySelector('[data-section-head="B"]'),
+        ).not.toBeNull(),
+      { timeout: 5000 },
+    );
+    const list = canvas.getByRole("grid", { name: "Games" });
+    list.focus();
+
+    await step(
+      "RB skips to the next section and claims the press",
+      async () => {
+        const event = pressBumper("rb");
+
+        await expect(event.defaultPrevented).toBe(true);
+        await expectHeadPinned(canvasElement, "C");
+        const position = keyedPosition(list);
+        await expect(search2.games.romAt(position)?.name?.charAt(0)).toBe("C");
+      },
+    );
+
+    await step("LB from a section's start goes to the one before", async () => {
+      pressBumper("lb");
+
+      await expectHeadPinned(canvasElement, "B");
+    });
+  },
+};

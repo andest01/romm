@@ -12,7 +12,7 @@ import type {
   Search2ResultSet,
 } from "@/views/Gallery/Search2/Search2.interface";
 import type { Search2RomModel } from "@/views/Gallery/Search2/Search2.romModel";
-import type { Search2GamesDisplayHandle } from "@/views/Gallery/Search2/games/games";
+import type { Search2GamesDisplayHandle } from "@/views/Gallery/Search2/games/games.handle";
 import {
   isSearch2GamesKey,
   type Search2GamesKey,
@@ -60,6 +60,7 @@ export interface Search2GamesContainerKeys {
   readonly listAttrs: ComputedRef<Search2GamesListAttrs>;
   onKeydown(event: KeyboardEvent): void;
   onVisible(range: ItemRange): void;
+  select(position: Search2Position): void;
 }
 
 interface Search2GamesKeysContext {
@@ -112,15 +113,23 @@ function aimAfter(
       );
 }
 
-function land(
-  { search2, options, place }: Search2GamesKeysContext,
+function selectAt(
+  { search2, place }: Search2GamesKeysContext,
   position: Search2Position,
-  aim: number | null,
+  aim: number | null = null,
 ): void {
   place(position, aim);
   const rom = search2.games.romAt(position);
   if (rom) search2.games.setActiveRom(rom.id);
-  options.display.value?.reveal(position);
+}
+
+function land(
+  context: Search2GamesKeysContext,
+  position: Search2Position,
+  aim: number | null,
+): void {
+  selectAt(context, position, aim);
+  context.options.display.value?.reveal(position);
 }
 
 function openAt(context: Search2GamesKeysContext, event: KeyboardEvent): void {
@@ -199,8 +208,7 @@ export function useSearch2GamesContainerKeys(
       search2GamesListAttrs(keyPosition.value, options.rendered.value),
     ),
     onKeydown: (event) => onKeydown(context, event),
-    onVisible: (range) => {
-      visible.value = range;
-    },
+    onVisible: (range) => (visible.value = range),
+    select: (position) => selectAt(context, position),
   };
 }

@@ -116,10 +116,6 @@ export const SEARCH2_FIXTURES_ROMS: readonly Search2RomModel[] =
     search2FixturesDetails(search2FixturesRom(index + 1, name)),
   );
 
-const SEARCH2_FIXTURES_BY_ID = new Map(
-  SEARCH2_FIXTURES_ROMS.map((rom) => [rom.id, rom]),
-);
-
 function search2FixturesAfter<T>(
   delayMs: number,
   signal: AbortSignal,
@@ -166,11 +162,56 @@ export function search2FixturesMatches(
   );
 }
 
+function search2FixturesPool(count: number): readonly Search2RomModel[] {
+  const base = SEARCH2_FIXTURES_ROMS.length;
+  if (count <= base) return SEARCH2_FIXTURES_ROMS.slice(0, count);
+  return Array.from(
+    { length: count },
+    (_, index) =>
+      SEARCH2_FIXTURES_ROMS[index] ??
+      search2FixturesRom(
+        index + 1,
+        `${SEARCH2_FIXTURES_ROMS[index % base]?.name ?? "Game"} ${Math.floor(index / base) + 1}`,
+      ),
+  );
+}
+
+const SEARCH2_FIXTURES_COLLATOR = new Intl.Collator("en", {
+  sensitivity: "base",
+});
+
+function search2FixturesByName(
+  roms: readonly Search2RomModel[],
+): Search2RomModel[] {
+  return [...roms].sort((a, b) =>
+    SEARCH2_FIXTURES_COLLATOR.compare(a.name ?? "", b.name ?? ""),
+  );
+}
+
+export function search2FixturesCharIndex(
+  roms: readonly Search2RomModel[],
+): Record<string, number> {
+  const index: Record<string, number> = {};
+  roms.forEach((rom, position) => {
+    const letter = (rom.name ?? "").charAt(0).toUpperCase();
+    const label = /[A-Z]/.test(letter) ? letter : "#";
+    index[label] ??= position;
+  });
+  return index;
+}
+
+export interface Search2FixturesSourceOptions {
+  sections?: boolean;
+}
+
 export function search2FixturesSource(
   delayMs = 150,
   count = SEARCH2_FIXTURES_ROMS.length,
+  { sections = false }: Search2FixturesSourceOptions = {},
 ): Search2StateSource {
-  const pool = SEARCH2_FIXTURES_ROMS.slice(0, count);
+  const sized = search2FixturesPool(count);
+  const pool = sections ? search2FixturesByName(sized) : sized;
+  const byId = new Map(pool.map((rom) => [rom.id, rom]));
   return {
     filterValues: (params, signal) =>
       search2FixturesAfter(delayMs, signal, () => {
@@ -193,16 +234,18 @@ export function search2FixturesSource(
         );
         return {
           total: matches.length,
-          char_index: {},
+          char_index: sections ? search2FixturesCharIndex(matches) : {},
           rom_id_index: matches.map((rom) => rom.id),
-          items: matches.slice(0, SEARCH2_STATE_SOURCE_WINDOW_SIZE),
+          items: matches
+            .slice(0, SEARCH2_STATE_SOURCE_WINDOW_SIZE)
+            .map(search2FixturesDetails),
         };
       }),
     roms: (ids, signal) =>
       search2FixturesAfter(delayMs, signal, () =>
         ids.flatMap((id) => {
-          const rom = SEARCH2_FIXTURES_BY_ID.get(id);
-          return rom ? [rom] : [];
+          const rom = byId.get(id);
+          return rom ? [search2FixturesDetails(rom)] : [];
         }),
       ),
   };
