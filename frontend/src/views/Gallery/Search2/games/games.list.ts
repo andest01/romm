@@ -18,6 +18,7 @@ export interface Search2GamesListAttrs {
   readonly [SEARCH2_GAMES_LIST_ATTRIBUTE]: "";
   readonly [WAYPOINTS_ENTRY_ATTRIBUTE]: "";
   readonly "aria-activedescendant"?: string;
+  readonly keepMounted?: number | undefined;
 }
 
 export function search2GamesItemId(position: Search2Position): string {

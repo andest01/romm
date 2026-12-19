@@ -55,6 +55,11 @@ const listing = computed<Search2GamesDisplayProps>(() => ({
   selectedRomIds: search2.games.selectedRomIds,
   keyPosition: keys.keyPosition.value,
 }));
+
+const listAttrs = computed(() => ({
+  ...keys.listAttrs.value,
+  keepMounted: sections.keep.value,
+}));
 </script>
 
 <template>
@@ -69,7 +74,7 @@ const listing = computed<Search2GamesDisplayProps>(() => ({
       :display="search2.games.gamesDisplay"
       :displays="displays"
       :listing="listing"
-      :list-attrs="keys.listAttrs.value"
+      :list-attrs="listAttrs"
       @open="search2.openGame"
       @rendered="windows.onRendered"
       @visible="sections.onVisible"

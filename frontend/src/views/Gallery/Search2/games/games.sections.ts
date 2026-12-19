@@ -10,6 +10,7 @@ import type {
 export type Search2GamesItem = number;
 
 export interface Search2GamesSection extends ScrollSection {
+  readonly index: number;
   readonly label: string;
   readonly first: Search2Position;
   readonly size: number;
@@ -57,6 +58,7 @@ export function search2GamesSectionLayout(
   const starts = search2GamesSectionStarts(charIndex, romCount);
   const sections = starts.map(([first, label], index) => ({
     start: first + index,
+    index,
     label,
     first,
     size: (starts[index + 1]?.[0] ?? romCount) - first,

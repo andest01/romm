@@ -354,5 +354,35 @@ export const SectionSkips: Story = {
 
       await expectHeadPinned(canvasElement, "B");
     });
+
+    await step(
+      "A header's skip lands focus on the same skip in the next header",
+      async () => {
+        const head = within(
+          await waitFor(() => {
+            const found = canvasElement.querySelector<HTMLElement>(
+              '[data-section-head="B"]',
+            );
+            if (!found) throw new Error("no B header");
+            return found;
+          }),
+        );
+        head.getByRole("button", { name: "Cut to C" }).focus();
+
+        await userEvent.keyboard("{Enter}");
+
+        await expectHeadPinned(canvasElement, "C");
+        await waitFor(() =>
+          expect(focused()?.closest("[data-section-head]")).toHaveAttribute(
+            "data-section-head",
+            "C",
+          ),
+        );
+        await expect(focused()).toHaveAccessibleName("Cut to D");
+        await expect(getComputedStyle(focused() ?? list).outlineStyle).toBe(
+          "solid",
+        );
+      },
+    );
   },
 };

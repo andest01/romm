@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { search2GamesHeadSkipFrom } from "@/views/Gallery/Search2/games/games.container.head";
 import {
   search2GamesHeadSection,
   search2GamesItemOf,
@@ -6,7 +7,10 @@ import {
   search2GamesSectionAt,
   search2GamesSectionLayout,
 } from "@/views/Gallery/Search2/games/games.sections";
-import { search2GamesSkipTarget } from "@/views/Gallery/Search2/games/games.skips";
+import {
+  search2GamesSkipLabel,
+  search2GamesSkipTarget,
+} from "@/views/Gallery/Search2/games/games.skips";
 
 describe("search2GamesSectionLayout", () => {
   it("puts a head before each section's first game", () => {
@@ -19,8 +23,8 @@ describe("search2GamesSectionLayout", () => {
     const layout = search2GamesSectionLayout({ B: 2, A: 0 }, 5);
 
     expect(layout.sections).toEqual([
-      { start: 0, label: "A", first: 0, size: 2 },
-      { start: 3, label: "B", first: 2, size: 3 },
+      { start: 0, index: 0, label: "A", first: 0, size: 2 },
+      { start: 3, index: 1, label: "B", first: 2, size: 3 },
     ]);
   });
 
@@ -125,5 +129,57 @@ describe("search2GamesSkipTarget", () => {
     );
 
     expect(target).toBe(0);
+  });
+});
+
+describe("search2GamesHeadSkipFrom", () => {
+  it("keeps the current place for the current section's head", () => {
+    const current = { section: 1, partway: true, count: 3 };
+
+    const from = search2GamesHeadSkipFrom(current, 1);
+
+    expect(from).toBe(current);
+  });
+
+  it("starts another section's head at its start", () => {
+    const from = search2GamesHeadSkipFrom(
+      { section: 1, partway: true, count: 3 },
+      2,
+    );
+
+    expect(from).toEqual({ section: 2, partway: false, count: 3 });
+  });
+});
+
+describe("search2GamesSkipLabel", () => {
+  const atStart = { section: 1, partway: false, count: 3 };
+
+  it("names the section a skip goes to", () => {
+    const labels = [
+      search2GamesSkipLabel({ back: false, motion: "cut" }, atStart, "C"),
+      search2GamesSkipLabel({ back: true, motion: "travel" }, atStart, "A"),
+    ];
+
+    expect(labels).toEqual(["Cut to C", "Travel back to A"]);
+  });
+
+  it("says a back skip partway in returns to the start", () => {
+    const label = search2GamesSkipLabel(
+      { back: true, motion: "approach" },
+      { ...atStart, partway: true },
+      "B",
+    );
+
+    expect(label).toBe("Approach back to the start of B");
+  });
+
+  it("names the direction when there is no section to go to", () => {
+    const label = search2GamesSkipLabel(
+      { back: false, motion: "cut" },
+      atStart,
+      undefined,
+    );
+
+    expect(label).toBe("Cut to the next section");
   });
 });
