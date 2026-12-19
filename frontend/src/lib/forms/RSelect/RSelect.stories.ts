@@ -602,9 +602,17 @@ export const KeyboardNavigation: Story = {
         field.getAttribute("aria-activedescendant") ?? "",
       );
 
-    await step("Arrow Down opens the list on the first option", async () => {
+    await step("Arrows on a closed select leave it closed", async () => {
       field.focus();
-      await userEvent.keyboard("{ArrowDown}");
+
+      await userEvent.keyboard("{ArrowDown}{ArrowUp}");
+
+      await expect(field).toHaveAttribute("aria-expanded", "false");
+    });
+
+    await step("Alt+Down opens the list on the first option", async () => {
+      field.focus();
+      await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
       await waitFor(() =>
         expect(field).toHaveAttribute("aria-expanded", "true"),
       );
@@ -709,7 +717,7 @@ export const MultipleKeyboard: Story = {
 
     await step("Arrow Up from the first option reaches All", async () => {
       field.focus();
-      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
       await waitFor(() =>
         expect(field).toHaveAttribute("aria-expanded", "true"),
       );
@@ -775,7 +783,7 @@ export const KeyboardDisabledRows: Story = {
 
     await step("Paging backs off a disabled last row", async () => {
       field.focus();
-      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
       await waitFor(() =>
         expect(field).toHaveAttribute("aria-expanded", "true"),
       );

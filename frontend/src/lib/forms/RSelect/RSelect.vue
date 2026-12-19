@@ -881,14 +881,15 @@ function onActivatorKey(evt: KeyboardEvent) {
   }
   switch (evt.key) {
     case "ArrowDown":
+      if (!isOpen.value && !evt.altKey) break;
       evt.preventDefault();
       if (!isOpen.value) openMenu();
       else moveActive(1);
       break;
     case "ArrowUp":
+      if (!isOpen.value) break;
       evt.preventDefault();
-      if (!isOpen.value) openMenu();
-      else moveActive(-1);
+      moveActive(-1);
       break;
     case "Enter":
     case " ":
@@ -1043,6 +1044,7 @@ const describedBy = computed(() => {
       :disabled="disabled"
       role="combobox"
       :aria-haspopup="'listbox'"
+      aria-keyshortcuts="Alt+ArrowDown"
       :aria-expanded="isOpen"
       :aria-controls="isOpen ? listboxId : undefined"
       :aria-activedescendant="
