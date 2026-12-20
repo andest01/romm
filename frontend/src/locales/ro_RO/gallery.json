@@ -8,6 +8,8 @@
   "jump-to": "Sari la {letter}",
   "jump-to-letter": "Sari la literă",
   "jump-to-section": "Sari la secțiune",
+  "next-section": "Secțiunea următoare",
+  "previous-section": "Secțiunea anterioară",
   "results-of-total": "{count} din {total}",
   "section-unknown": "Necunoscut",
   "selection-clear": "Șterge selecția",

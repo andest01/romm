@@ -8,6 +8,8 @@
   "jump-to": "Перейти до {letter}",
   "jump-to-letter": "Перейти до літери",
   "jump-to-section": "Перейти до розділу",
+  "next-section": "Наступний розділ",
+  "previous-section": "Попередній розділ",
   "results-of-total": "{count} із {total}",
   "section-unknown": "Невідомо",
   "selection-clear": "Очистити вибір",

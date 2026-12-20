@@ -8,6 +8,8 @@
   "jump-to": "Ugrás: {letter}",
   "jump-to-letter": "Ugrás betűhöz",
   "jump-to-section": "Ugrás szakaszhoz",
+  "next-section": "Következő szakasz",
+  "previous-section": "Előző szakasz",
   "results-of-total": "{count} / {total}",
   "section-unknown": "Ismeretlen",
   "selection-clear": "Kijelölés törlése",

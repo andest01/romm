@@ -8,6 +8,8 @@
   "jump-to": "跳至 {letter}",
   "jump-to-letter": "跳至字母",
   "jump-to-section": "跳至區段",
+  "next-section": "下一個區段",
+  "previous-section": "上一個區段",
   "results-of-total": "{count} / {total}",
   "section-unknown": "未知",
   "selection-clear": "清除選擇",

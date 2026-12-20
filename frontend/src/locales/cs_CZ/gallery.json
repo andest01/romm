@@ -8,6 +8,8 @@
   "jump-to": "Přejít na {letter}",
   "jump-to-letter": "Přejít na písmeno",
   "jump-to-section": "Přejít na sekci",
+  "next-section": "Další sekce",
+  "previous-section": "Předchozí sekce",
   "results-of-total": "{count} z {total}",
   "section-unknown": "Neznámé",
   "selection-clear": "Zrušit výběr",

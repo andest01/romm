@@ -8,6 +8,8 @@
   "jump-to": "{letter}(으)로 이동",
   "jump-to-letter": "글자로 이동",
   "jump-to-section": "섹션으로 이동",
+  "next-section": "다음 섹션",
+  "previous-section": "이전 섹션",
   "results-of-total": "{count} / {total}",
   "section-unknown": "알 수 없음",
   "selection-clear": "선택 해제",

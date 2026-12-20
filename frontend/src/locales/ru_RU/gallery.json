@@ -8,6 +8,8 @@
   "jump-to": "Перейти к {letter}",
   "jump-to-letter": "Перейти к букве",
   "jump-to-section": "Перейти к разделу",
+  "next-section": "Следующий раздел",
+  "previous-section": "Предыдущий раздел",
   "results-of-total": "{count} из {total}",
   "section-unknown": "Неизвестно",
   "selection-clear": "Очистить выбор",

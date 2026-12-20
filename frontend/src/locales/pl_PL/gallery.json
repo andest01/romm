@@ -8,6 +8,8 @@
   "jump-to": "Przejdź do {letter}",
   "jump-to-letter": "Przejdź do litery",
   "jump-to-section": "Przejdź do sekcji",
+  "next-section": "Następna sekcja",
+  "previous-section": "Poprzednia sekcja",
   "results-of-total": "{count} z {total}",
   "section-unknown": "Nieznane",
   "selection-clear": "Wyczyść zaznaczenie",

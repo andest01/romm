@@ -8,6 +8,8 @@
   "jump-to": "{letter}へジャンプ",
   "jump-to-letter": "文字へジャンプ",
   "jump-to-section": "セクションへジャンプ",
+  "next-section": "次のセクション",
+  "previous-section": "前のセクション",
   "results-of-total": "{count} / {total}",
   "section-unknown": "不明",
   "selection-clear": "選択をクリア",

@@ -8,6 +8,8 @@
   "jump-to": "رفتن به {letter}",
   "jump-to-letter": "رفتن به حرف",
   "jump-to-section": "رفتن به بخش",
+  "next-section": "بخش بعدی",
+  "previous-section": "بخش قبلی",
   "results-of-total": "{count} از {total}",
   "section-unknown": "نامشخص",
   "selection-clear": "پاک کردن انتخاب",
