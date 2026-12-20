@@ -439,6 +439,15 @@ export function useGalleryVirtualItems(opts: Options) {
       }
       const ranges = letterRanges.value;
       const total = opts.total.value;
+      if (opts.groupBy.value === "letter" && ranges.length > 0) {
+        for (const range of ranges) {
+          items.push(shareHeader(range.letter));
+          for (let p = range.start; p < range.end; p++) {
+            items.push(shareListRow(p, range.letter));
+          }
+        }
+        return items;
+      }
       // Walk `ranges` once (sorted by start) to tag each position with its
       // letter (drives the jump strip's scroll-spy).
       let rangeIdx = 0;
@@ -562,7 +571,10 @@ export function useGalleryVirtualItems(opts: Options) {
     // empty until `total` resolves, same pattern as grid.
     if (opts.layout.value === "list") {
       for (const [i, it] of items.entries()) {
-        if (it.kind === "list-row" && !map.has(it.letter)) {
+        if (
+          (it.kind === "list-row" || it.kind === "letter-header") &&
+          !map.has(it.letter)
+        ) {
           map.set(it.letter, i);
         }
       }

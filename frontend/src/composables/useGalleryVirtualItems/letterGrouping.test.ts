@@ -39,6 +39,44 @@ describe("grid grouping without a char index", () => {
   });
 });
 
+describe("list grouping", () => {
+  function buildList(groupBy: "letter" | "none") {
+    return useGalleryVirtualItems({
+      layout: ref("list" as const),
+      groupBy: ref(groupBy),
+      total: ref(5),
+      charIndex: ref({ a: 0, b: 3 }),
+      sections: ref(false),
+      columns: ref(3),
+      loadingInitial: computed(() => false),
+      emptyMessage: ref("empty"),
+      rowWidth: 600,
+    });
+  }
+
+  it("puts a header before each group's rows and jumps to the header", () => {
+    const { virtualItems, letterToIndex } = buildList("letter");
+
+    expect(virtualItems.value.map((it) => it.kind)).toEqual([
+      "letter-header",
+      "list-row",
+      "list-row",
+      "list-row",
+      "letter-header",
+      "list-row",
+      "list-row",
+    ]);
+    expect(letterToIndex.value.get("B")).toBe(4);
+  });
+
+  it("stays one row per game when flat", () => {
+    const { virtualItems, letterToIndex } = buildList("none");
+
+    expect(virtualItems.value.every((it) => it.kind === "list-row")).toBe(true);
+    expect(letterToIndex.value.get("B")).toBe(3);
+  });
+});
+
 describe("grid grouping by section", () => {
   it("folds first letters into the A–Z buckets", () => {
     expect(headers({ "1": 0, a: 2 })).toEqual(["#", "A"]);

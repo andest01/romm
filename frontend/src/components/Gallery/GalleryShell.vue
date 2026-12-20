@@ -411,7 +411,6 @@ const grouping = computed(() =>
 const groupingItems = computed(() =>
   groupingOptions(!props.showPlatformColumn),
 );
-const groupPickerVisible = computed(() => layout.value === "grid");
 function pickGrouping(choice: Grouping) {
   const next = groupingChoice(choice);
   groupBy.value = next.groupBy;
@@ -1206,7 +1205,6 @@ defineExpose({
             >
               <template #actions>
                 <GalleryGroupPicker
-                  v-if="groupPickerVisible"
                   :value="grouping"
                   :options="groupingItems"
                   @pick="pickGrouping"
@@ -1429,7 +1427,6 @@ defineExpose({
     >
       <template #actions>
         <GalleryGroupPicker
-          v-if="groupPickerVisible"
           :value="grouping"
           :options="groupingItems"
           @pick="pickGrouping"
