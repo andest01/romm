@@ -40,16 +40,21 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 import AlphaJumpMenu from "@/components/Gallery/AlphaJumpMenu.vue";
 import BackToTopButton from "@/components/Gallery/BackToTopButton.vue";
 import FilterDrawer from "@/components/Gallery/FilterDrawer.vue";
-import GalleryToolbar, {
-  type GroupByItem,
-} from "@/components/Gallery/GalleryToolbar.vue";
+import GalleryGroupPicker from "@/components/Gallery/GalleryGroupPicker.vue";
+import GalleryToolbar from "@/components/Gallery/GalleryToolbar.vue";
 import GameListHeader from "@/components/Gallery/GameListHeader.vue";
 import GameListRow from "@/components/Gallery/GameListRow.vue";
 import GameListSkeletonRow from "@/components/Gallery/GameListSkeletonRow.vue";
 import SectionJumpMenu from "@/components/Gallery/SectionJumpMenu.vue";
 import SectionStrip from "@/components/Gallery/SectionStrip.vue";
+import SectionTransport from "@/components/Gallery/SectionTransport.vue";
 import SelectionBar from "@/components/Gallery/SelectionBar.vue";
-import { sharedGroupByItems } from "@/components/Gallery/groupByItems";
+import {
+  type Grouping,
+  groupingChoice,
+  groupingOf,
+  groupingOptions,
+} from "@/components/Gallery/galleryGrouping";
 import {
   getListColumns,
   getListMinWidth,
@@ -77,6 +82,7 @@ import {
   currentLetterIn,
   itemIndexAtPosition,
   lettersInRange,
+  sectionStarts,
   settleLetterPick,
   useGalleryVirtualItems,
   type GalleryItem,
@@ -389,9 +395,7 @@ const lettersSupported = computed(() => {
   const key = galleryRoms.effectiveOrderBy;
   return key !== null && orderSupportsLetters(key);
 });
-const jumpMenuVisible = computed(
-  () => smAndDown.value && lettersSupported.value,
-);
+const jumpMenuVisible = computed(() => xs.value && lettersSupported.value);
 // The other sorts group by a label (a year, a platform, a size range). Read
 // off the order `charIndex` holds, since a refresh keeps the old one on screen.
 const sectionsSupported = computed(() => {
@@ -401,12 +405,23 @@ const sectionsSupported = computed(() => {
 function sectionLabel(section: string): string {
   return section === UNKNOWN_SECTION ? t("gallery.section-unknown") : section;
 }
-// Empty keeps the toolbar's flat / letter pair.
-const groupByItems = computed<GroupByItem[]>(() => {
-  if (!sectionsSupported.value) return [];
-  const { flat, sections } = sharedGroupByItems(t);
-  return [flat, sections];
-});
+const grouping = computed(() =>
+  groupingOf(galleryRoms.effectiveOrderBy, groupBy.value),
+);
+const groupingItems = computed(() =>
+  groupingOptions(!props.showPlatformColumn),
+);
+const groupPickerVisible = computed(() => layout.value === "grid");
+function pickGrouping(choice: Grouping) {
+  const next = groupingChoice(choice);
+  groupBy.value = next.groupBy;
+  if (choice === "off" && props.defaultOrderBy === null) {
+    galleryRoms.setOrderBy(null);
+  } else if (next.orderBy && next.orderBy !== galleryRoms.effectiveOrderBy) {
+    galleryRoms.setOrderBy(next.orderBy);
+    galleryRoms.setOrderDir("asc");
+  }
+}
 // Card-art width reference (matches GameCard's `--r-card-art-w`); sets the
 // fixed card HEIGHT (a 2/3 cover at this width). Real width follows the ratio.
 const CARD_GAP_PX = 12;
@@ -540,7 +555,20 @@ const hasSections = computed(
 const stripVisible = computed(
   () => !smAndDown.value && (lettersSupported.value || hasSections.value),
 );
-const sectionMenuVisible = computed(() => smAndDown.value && hasSections.value);
+const sectionMenuVisible = computed(() => xs.value && hasSections.value);
+const transportVisible = computed(
+  () => !xs.value && groupRanges.value.length > 0,
+);
+const scrollerSections = computed(() => {
+  const starts = sectionStarts(virtualItems.value);
+  return starts.length > 0 ? starts : undefined;
+});
+const activeSectionIndex = ref(-1);
+const activeSectionKey = computed(() => {
+  const start = scrollerSections.value?.[activeSectionIndex.value]?.start;
+  const item = start === undefined ? undefined : virtualItems.value[start];
+  return item?.kind === "letter-header" ? item.letter : null;
+});
 
 // Where the open row sits in the packed list. Recomputed when a row opens or
 // the list re-packs, never on the animation's frames.
@@ -695,9 +723,13 @@ const visibleLettersSet = computed(() =>
   ),
 );
 
-const currentLetter = computed(() =>
-  currentLetterIn(visibleLettersSet.value, letterPick.value),
-);
+const currentLetter = computed(() => {
+  const pick = letterPick.value;
+  if (pick && visibleLettersSet.value.has(pick.letter)) return pick.letter;
+  return (
+    activeSectionKey.value ?? currentLetterIn(visibleLettersSet.value, pick)
+  );
+});
 watch(visibleLettersSet, (visible) => {
   // Rows re-packing under a settling jump can leave the range a step behind.
   if (jumpLetter.value && !visible.has(jumpLetter.value)) return;
@@ -835,6 +867,14 @@ function scrollToLetter(letter: string) {
   // smooth scroll settles, `update:viewportRange` fires and the windows at
   // the landing zone start loading via `syncFetches` (both layouts). No
   // manual prefetch needed.
+}
+
+function pickSection(letter: string) {
+  const index = letterToIndex.value.get(letter);
+  if (index === undefined) return;
+  endLetterJump();
+  letterPick.value = { letter, shown: visibleLettersSet.value.has(letter) };
+  scrollerRef.value?.scrollToIndex(index, { behavior: "instant" });
 }
 
 /** Gives the scroll back to the user, whatever a jump was still correcting. */
@@ -1104,6 +1144,7 @@ defineExpose({
       :offset-shift="listOffsetShift"
       :overscan-lines="virtualOverscan"
       :keep-mounted="keptItem"
+      :sections="scrollerSections"
       :top-inset="scrollerTopInset"
       :bottom-inset="scrollerBottomInset"
       :min-content-width="
@@ -1115,6 +1156,7 @@ defineExpose({
       @wheel.passive="endLetterJump"
       @pointerdown.passive="endLetterJump"
       @keydown="endLetterJump"
+      @update:active-section="activeSectionIndex = $event"
       @update:viewport-range="onViewportRangeChange"
       @update:visible-range="onVisibleRangeChange"
       @update:rendered-range="onRenderedRangeChange"
@@ -1140,7 +1182,7 @@ defineExpose({
           >
             <GalleryToolbar
               :group-by="groupBy"
-              :group-by-items="groupByItems"
+              :show-group-by="false"
               :layout="layout"
               :position="toolbarPosition"
               :sort-dir="orderDir"
@@ -1163,8 +1205,21 @@ defineExpose({
               @click:filter="filterDrawerOpen = true"
             >
               <template #actions>
+                <GalleryGroupPicker
+                  v-if="groupPickerVisible"
+                  :value="grouping"
+                  :options="groupingItems"
+                  @pick="pickGrouping"
+                />
+                <SectionTransport
+                  v-if="transportVisible"
+                  :ranges="groupRanges"
+                  :current="currentLetter"
+                  :label="sectionLabel"
+                  @pick="pickSection"
+                />
                 <AlphaJumpMenu
-                  v-if="jumpMenuVisible"
+                  v-else-if="jumpMenuVisible"
                   :available="availableLetters"
                   :current="currentLetter"
                   :direction="orderDir"
@@ -1234,12 +1289,14 @@ defineExpose({
       <template #default="{ item, index }">
         <div
           class="r-shell__item"
+          :class="`r-shell__item--${itemKind(item as GalleryItem)}`"
           v-bind="itemAttrs(item as GalleryItem, index)"
           :[RESULT_ID_ATTR]="listRowRomId(item as GalleryItem)"
         >
           <RLetterHeading
             v-if="itemKind(item as GalleryItem) === 'letter-header'"
             role="rowheader"
+            class="r-shell__heading"
             :class="{ 'r-shell__section-heading': sectionsSupported }"
             :label="sectionLabel(asLetterHeader(item as GalleryItem).letter)"
           />
@@ -1354,7 +1411,7 @@ defineExpose({
       ref="floatingDock"
       class="r-shell__floating"
       :group-by="groupBy"
-      :group-by-items="groupByItems"
+      :show-group-by="false"
       :layout="layout"
       :position="toolbarPosition"
       :sort-dir="orderDir"
@@ -1371,8 +1428,21 @@ defineExpose({
       @click:filter="filterDrawerOpen = true"
     >
       <template #actions>
+        <GalleryGroupPicker
+          v-if="groupPickerVisible"
+          :value="grouping"
+          :options="groupingItems"
+          @pick="pickGrouping"
+        />
+        <SectionTransport
+          v-if="transportVisible"
+          :ranges="groupRanges"
+          :current="currentLetter"
+          :label="sectionLabel"
+          @pick="pickSection"
+        />
         <AlphaJumpMenu
-          v-if="jumpMenuVisible"
+          v-else-if="jumpMenuVisible"
           :available="availableLetters"
           :current="currentLetter"
           :direction="orderDir"
@@ -1502,6 +1572,22 @@ html[data-bp~="md-and-up"] .r-shell__list-header {
 /* Section labels keep their spelling: a platform name, a unit like "h". */
 .r-shell__item .r-shell__section-heading {
   text-transform: none;
+}
+
+.r-shell__item--letter-header {
+  height: 100%;
+}
+.r-shell__item .r-shell__heading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  background: var(--r-color-bg);
+}
+@container scroll-state(stuck: top) {
+  .r-shell__item .r-shell__heading {
+    box-shadow: var(--r-elev-2);
+  }
 }
 
 .r-shell__empty {

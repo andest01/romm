@@ -17,10 +17,10 @@ vi.mock("vue-router", async (importOriginal) => ({
   onBeforeRouteLeave: vi.fn(),
 }));
 vi.mock("@/services/api/rom", () => ({ default: { getRoms } }));
-// The jump menu only renders on phones and tablets.
+// The jump menu only renders on phones; wider screens get the section transport.
 vi.mock("@/composables/useBreakpoint", () => ({
   useBreakpoint: () => ({
-    xs: ref(false),
+    xs: ref(true),
     smAndDown: ref(true),
     smAndUp: ref(true),
     mdAndUp: ref(false),

@@ -259,6 +259,17 @@ export function itemIndexAtPosition(
   );
 }
 
+/** The index of each section's header, for the scroller's `sections`. */
+export function sectionStarts(
+  items: readonly GalleryItem[],
+): { start: number }[] {
+  const starts: { start: number }[] = [];
+  for (const [index, item] of items.entries()) {
+    if (item.kind === "letter-header") starts.push({ start: index });
+  }
+  return starts;
+}
+
 /** A letter picked in the jump menu, and whether it has reached the screen. */
 export interface LetterPick {
   letter: string;
