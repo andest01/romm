@@ -56,6 +56,7 @@ const props = withDefaults(
     /** Outlines each section's box and writes its position and size on it. */
     xray?: boolean;
     transport?: boolean;
+    pageScroll?: boolean;
   }>(),
   {
     data: "alphabet",
@@ -74,6 +75,7 @@ const props = withDefaults(
     insetBar: false,
     xray: false,
     transport: false,
+    pageScroll: false,
   },
 );
 
@@ -355,7 +357,8 @@ function measure() {
   if (!scrollerEl) return;
   const start = vertical.value ? "top" : "left";
   const end = vertical.value ? "bottom" : "right";
-  const pin = scrollerEl.getBoundingClientRect()[start] + props.topInset;
+  const edge = props.pageScroll ? 0 : scrollerEl.getBoundingClientRect()[start];
+  const pin = edge + props.topInset;
   const covers = [...root.querySelectorAll("[data-head]")]
     .map((el) => el.getBoundingClientRect())
     .filter((rect) => rect[start] < pin && rect[end] > pin)
@@ -368,7 +371,8 @@ function measure() {
   <div
     ref="rootEl"
     class="sections-demo"
-    :class="{ 'sections-demo--xray': xray }"
+    :class="{ 'sections-demo--xray': xray, 'sections-demo--page': pageScroll }"
+    :style="pageScroll ? { paddingTop: `${topInset}px` } : undefined"
   >
     <RVirtualScrollerTransport
       v-if="transport"
@@ -384,6 +388,7 @@ function measure() {
     <RVirtualScrollerReadout
       v-if="readout"
       class="sections-demo__readout"
+      :style="pageScroll ? { top: `${topInset + 12}px` } : undefined"
       :item-count="items.length"
       :mounted="mounted.heads + mounted.rows"
       :viewport="viewport"
@@ -427,12 +432,19 @@ function measure() {
 
     <div
       class="sections-demo__frame"
-      :class="{ 'sections-demo__frame--h': !vertical }"
+      :class="{
+        'sections-demo__frame--h': !vertical,
+        'sections-demo__frame--page': pageScroll,
+      }"
     >
       <div
         v-if="insetBar && topInset > 0"
+        data-inset-bar
         class="sections-demo__inset"
-        :class="{ 'sections-demo__inset--h': !vertical }"
+        :class="{
+          'sections-demo__inset--h': !vertical,
+          'sections-demo__inset--page': pageScroll,
+        }"
         :style="
           vertical ? { height: `${topInset}px` } : { width: `${topInset}px` }
         "
@@ -452,6 +464,7 @@ function measure() {
         :bottom-inset="bottomInset"
         :overscan-lines="overscanLines"
         :height="height"
+        :page-scroll="pageScroll"
         :keep-mounted="keepTarget"
         @update:active-section="
           active = $event;
@@ -545,6 +558,16 @@ function measure() {
   overflow: hidden;
 }
 
+.sections-demo__frame--page {
+  overflow: visible;
+}
+
+.sections-demo--page .sections-demo__readout {
+  position: sticky;
+  z-index: 5;
+  background: var(--r-color-bg);
+}
+
 /* A stand-in for a fixed toolbar: it covers the scroller's top edge. */
 .sections-demo__inset {
   position: absolute;
@@ -560,6 +583,9 @@ function measure() {
     var(--r-color-bg-elevated)
   );
   pointer-events: none;
+}
+.sections-demo__inset--page {
+  position: fixed;
 }
 .sections-demo__inset--h {
   inset: 0 auto 0 0;

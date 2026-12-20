@@ -180,6 +180,27 @@ export const Insets: Story = {
   },
 };
 
+export const PageScroll: Story = {
+  args: {
+    data: "platforms",
+    pageScroll: true,
+    topInset: 56,
+    insetBar: true,
+    jumps: true,
+  },
+  parameters: {
+    controls: {
+      include: ["data", "perLine", "mainGap", "crossGap", "topInset"],
+    },
+    docs: {
+      description: {
+        story:
+          "The document scrolls instead of the list, the way the gallery works, and a fixed bar covers the top of the window. `topInset` is the bar's height, so headers pin just below it and the next section still pushes them out. `activeSection`, `visibleRange` and the jump buttons read the document's scroll and the list's place in the page. Nothing between the list and the document may set `overflow`, or it becomes the box the headers pin to.",
+      },
+    },
+  },
+};
+
 export const Skip: Story = {
   args: {
     data: "platforms",

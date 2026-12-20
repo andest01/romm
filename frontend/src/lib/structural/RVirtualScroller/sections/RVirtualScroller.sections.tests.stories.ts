@@ -120,6 +120,59 @@ export const Insets: Story = {
   },
 };
 
+function readoutValue(canvas: HTMLElement, name: string) {
+  return [...canvas.querySelectorAll("dt")].find(
+    (dt) => dt.textContent === name,
+  )?.nextElementSibling?.textContent;
+}
+
+export const PageScroll: Story = {
+  ...Demo.PageScroll,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const scroller = canvasElement.querySelector<HTMLElement>(
+      ".r-virtual-scroller",
+    )!;
+    const header = (label: string) =>
+      [...canvasElement.querySelectorAll("[data-head]")].find(
+        (el) => el.querySelector("strong")?.textContent === label,
+      );
+    const expectPinnedAtInset = (label: string) =>
+      waitFor(async () => {
+        const pinned = header(label);
+        await expect(pinned).toBeTruthy();
+        await expect(
+          Math.abs(pinned!.getBoundingClientRect().top - 56),
+        ).toBeLessThanOrEqual(1);
+        await expect(readoutValue(canvasElement, "activeSection")).toBe(label);
+      });
+
+    window.scrollTo({ top: 0, behavior: "instant" });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await expect(readoutValue(canvasElement, "activeSection")).toBe(
+      "Aurora 64",
+    );
+
+    const listTop = scroller.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: listTop + 282 - 56, behavior: "instant" });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await waitFor(async () => {
+      const pushed = header("Aurora 64");
+      await expect(pushed).toBeTruthy();
+      await expect(pushed!.getBoundingClientRect().top).toBeCloseTo(38, 0);
+    });
+
+    window.scrollTo({ top: listTop + 400 - 56, behavior: "instant" });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await expectPinnedAtInset("Blip Station");
+
+    canvas.getByRole("button", { name: "Next section" }).click();
+    await expectPinnedAtInset("Cobalt Handheld");
+
+    window.scrollTo({ top: 0, behavior: "instant" });
+  },
+};
+
 async function expectPinnedAtTop(canvas: HTMLElement, label: string) {
   const scroller = canvas.querySelector<HTMLElement>(".r-virtual-scroller")!;
   await waitFor(async () => {
