@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 228" width="800" height="228" role="img" aria-labelledby="journey-title journey-desc" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="journey-title">The move in five steps</title>
+  <desc id="journey-desc">Back up, run the doctor, check, run the copy, then point RomM at PostgreSQL. Only the run step writes, and it writes to PostgreSQL.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="#55555e"/></marker>
+  </defs>
+  <rect width="800" height="228" rx="8" fill="#f5f5fa"/>
+  <g stroke="#55555e" stroke-width="1.5" marker-end="url(#a)">
+    <line x1="152" y1="96" x2="170" y2="96"/>
+    <line x1="308" y1="96" x2="326" y2="96"/>
+    <line x1="464" y1="96" x2="482" y2="96"/>
+    <line x1="620" y1="96" x2="638" y2="96"/>
+  </g>
+  <g fill="#ffffff" stroke="#c9c9d4">
+    <rect x="16" y="32" width="136" height="128" rx="8"/>
+    <rect x="172" y="32" width="136" height="128" rx="8"/>
+    <rect x="328" y="32" width="136" height="128" rx="8"/>
+    <rect x="484" y="32" width="136" height="128" rx="8" fill="#eeeaf8" stroke="#553e98" stroke-width="2"/>
+    <rect x="640" y="32" width="144" height="128" rx="8"/>
+  </g>
+  <g fill="#111117" font-size="16" font-weight="600" text-anchor="middle">
+    <text x="84" y="68">1. Back up</text>
+    <text x="240" y="68">2. Doctor</text>
+    <text x="396" y="68">3. Check</text>
+    <text x="552" y="68">4. Run</text>
+    <text x="712" y="68">5. Switch</text>
+  </g>
+  <g fill="#55555e" font-size="13" text-anchor="middle">
+    <text x="84" y="100">Your database</text>
+    <text x="84" y="118">tool</text>
+    <text x="240" y="100">Where am I?</text>
+    <text x="240" y="118">What is next?</text>
+    <text x="396" y="100">Reads every row</text>
+    <text x="396" y="118">for problems</text>
+    <text x="552" y="100">Stop RomM, copy</text>
+    <text x="552" y="118">and verify</text>
+    <text x="712" y="100">Point DB_* at</text>
+    <text x="712" y="118">PostgreSQL</text>
+  </g>
+  <g font-size="12" font-weight="600" text-anchor="middle">
+    <text x="84" y="144" fill="#55555e">you do it</text>
+    <text x="240" y="144" fill="#15803d">changes nothing</text>
+    <text x="396" y="144" fill="#15803d">changes nothing</text>
+    <text x="552" y="144" fill="#553e98">writes PostgreSQL</text>
+    <text x="712" y="144" fill="#55555e">you do it</text>
+  </g>
+  <text x="400" y="200" fill="#111117" font-size="14" text-anchor="middle">MariaDB is only read, all the way through. Going back means restoring your old settings.</text>
+</svg>
