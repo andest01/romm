@@ -131,6 +131,27 @@ def _timeline(
     return rows
 
 
+def plain_rom_user_row(
+    ids: Ids, rom_id: int, user_id: int, created: datetime
+) -> dict[str, Any]:
+    return {
+        "id": ids.take("rom_user"),
+        "rom_id": rom_id,
+        "user_id": user_id,
+        "is_main_sibling": False,
+        "last_played": None,
+        "backlogged": False,
+        "now_playing": False,
+        "hidden": False,
+        "rating": 0,
+        "difficulty": 0,
+        "completion": 0,
+        "status": RomUserStatus.INCOMPLETE,
+        "created_at": created,
+        "updated_at": created,
+    }
+
+
 def record_plays(
     ids: Ids, rom_users: list[dict[str, Any]], plays: list[dict[str, Any]]
 ) -> None:
@@ -139,22 +160,9 @@ def record_plays(
         pair = (play["user_id"], play["rom_id"])
         row = by_pair.get(pair)
         if row is None:
-            row = {
-                "id": ids.take("rom_user"),
-                "rom_id": play["rom_id"],
-                "user_id": play["user_id"],
-                "is_main_sibling": False,
-                "last_played": None,
-                "backlogged": False,
-                "now_playing": False,
-                "hidden": False,
-                "rating": 0,
-                "difficulty": 0,
-                "completion": 0,
-                "status": RomUserStatus.INCOMPLETE,
-                "created_at": play["start_time"],
-                "updated_at": play["start_time"],
-            }
+            row = plain_rom_user_row(
+                ids, play["rom_id"], play["user_id"], play["start_time"]
+            )
             by_pair[pair] = row
             rom_users.append(row)
         if row["last_played"] is None or row["last_played"] < play["end_time"]:

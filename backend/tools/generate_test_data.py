@@ -52,6 +52,7 @@ from tools.seeding.database import (  # noqa: E402
     bulk_insert,
     next_id,
     pin_utc_listener,
+    table,
     wipe,
 )
 from tools.seeding.images.art import RomImageJob, draw_rom_images  # noqa: E402
@@ -100,6 +101,12 @@ from tools.seeding.users.play import (  # noqa: E402
     record_plays,
     regular_session_rows,
     rom_user_row,
+)
+from tools.seeding.users.versions import (  # noqa: E402
+    Case,
+    Version,
+    plant_versions,
+    version_of,
 )
 
 from handler.database import db_rom_handler  # noqa: E402
@@ -161,6 +168,8 @@ class Run:
     postgresql: bool
     marker_id: int = 0
     rom_users: list[dict[str, Any]] = field(default_factory=list)
+    versions: list[Version] = field(default_factory=list)
+    cases: list[Case] = field(default_factory=list)
 
     @property
     def facts(self) -> dict[str, Any]:
@@ -343,6 +352,7 @@ def _add_rom(
     rom = new_rom(rng, ids, shelf, platforms, weights, now, args, first_rom_id)
     game = rom.game
     batch.roms.append(rom.row)
+    run.versions.append(version_of(rom.row, game.platform["name"]))
     if rom.image_job:
         batch.image_jobs.append(rom.image_job)
 
@@ -411,9 +421,10 @@ def _seed_social(run: Run, people: People, rom_ids: range) -> None:
         rom_ids,
         now,
     )
+    hidden_entities: list[dict[str, Any]] = []
     for persona in people.personas:
         if persona["username"].startswith("regular_"):
-            plays += regular_session_rows(
+            regular = regular_session_rows(
                 random.Random(f"regular {args.seed}"),  # nosec B311 - fake data
                 ids,
                 persona["id"],
@@ -421,6 +432,18 @@ def _seed_social(run: Run, people: People, rom_ids: range) -> None:
                 rom_ids,
                 now,
             )
+            planted = plant_versions(
+                random.Random(f"versions {args.seed}"),  # nosec B311 - fake data
+                ids,
+                run.versions,
+                regular,
+                persona["id"],
+                run.rom_users,
+                now,
+            )
+            run.cases = planted.cases
+            hidden_entities = planted.hidden_entities
+            plays += regular
     record_plays(ids, run.rom_users, plays)
 
     if not args.dry_run:
@@ -431,6 +454,7 @@ def _seed_social(run: Run, people: People, rom_ids: range) -> None:
             bulk_insert(conn, SyncSession, syncs)
             bulk_insert(conn, RomUser, run.rom_users)
             bulk_insert(conn, PlaySession, plays)
+            bulk_insert(conn, table("hidden_entities"), hidden_entities)
             if run.postgresql:
                 advance_sequences(conn)
     run.counts["collections"] = len(collections)
@@ -567,6 +591,13 @@ def _report(run: Run, people: People, elapsed: float, images_written: int) -> No
         for row in people.personas:
             print(
                 f"  {row['username']}: {PERSONAS[row['username'].split('_')[0]].about}"
+            )
+        if run.cases:
+            print("\nGrouped playtime to check as the regular, expected totals:")
+        for case in run.cases:
+            print(
+                f"  {case.label} [rom {case.rom_id}] "
+                f"{case.name} ({case.platform}): {case.expected}"
             )
     print(f"\nWhat was seeded and how to use it: {DOCS}")
 

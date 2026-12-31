@@ -1,11 +1,14 @@
 import random
+import re
 import sys
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 from redis.exceptions import RedisError
 from sqlalchemy import Connection, event, text
 from tests.factories import make_platform, make_rom
@@ -19,6 +22,7 @@ from handler.database import db_rom_handler, db_user_handler
 from handler.database.base_handler import sync_engine
 from handler.metadata.igdb_handler import IGDBMetadata
 from handler.metadata.ss_handler import SSMetadata
+from models.base import BaseModel
 from models.rom import Rom, resolve_alternative_names
 from utils.title_folding import SEARCH_TITLE_SEPARATOR, fold_search_title
 
@@ -344,6 +348,147 @@ def test_metadata_builders_draw_a_fixed_count_from_the_main_stream() -> None:
     # A new draw on `rng` shifts every later row for a given --seed; draw from
     # `extra_rng` instead, or update this value if the shift is intended.
     assert rng.random() == 0.7712019761851616
+
+
+CASE_LINE = re.compile(r"^  (?P<case>[a-z ]+) \[rom (?P<rom>\d+)\] ")
+VERSION_CASES = (
+    "sum not max",
+    "sum changes order",
+    "shown unplayed",
+    "user hidden",
+    "blocked",
+)
+
+
+def _seed_versions(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    root: Path,
+    *flags: str,
+) -> str:
+    monkeypatch.setattr(db_rom_handler, "invalidate_filter_values_cache", lambda: None)
+    monkeypatch.setattr(generate_test_data, "invalidate_all_cached_feeds", lambda: None)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate_test_data.py",
+            "--roms", "400",
+            "--platforms", "3",
+            "--users", "2",
+            "--collections", "1",
+            "--play-sessions", "4",
+            "--no-images",
+            "--no-files",
+            "--wipe",
+            "--resources-path", str(root),
+            *flags,
+        ],
+    )  # fmt: skip
+    assert generate_test_data.main() == 0
+    return capsys.readouterr().out
+
+
+def _version_cases(out: str) -> dict[str, int]:
+    return {
+        match["case"].strip(): int(match["rom"])
+        for match in map(CASE_LINE.match, out.splitlines())
+        if match
+    }
+
+
+def _rows(table: str) -> list[sa.RowMapping]:
+    with sync_engine.connect() as conn:
+        return list(
+            conn.execute(sa.select(BaseModel.metadata.tables[table])).mappings().all()
+        )
+
+
+def test_the_regular_gets_every_grouped_playtime_case(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cases = _version_cases(_seed_versions(monkeypatch, capsys, tmp_path))
+
+    assert set(cases) == set(VERSION_CASES)
+    assert len(set(cases.values())) == len(VERSION_CASES)
+
+    regular = next(u for u in _rows("users") if u["username"].startswith("regular_"))
+    played: Counter[int] = Counter()
+    sessions = 0
+    for row in _rows("play_sessions"):
+        if row["user_id"] == regular["id"]:
+            played[row["rom_id"]] += row["duration_ms"]
+            sessions += 1
+    mine = {r["rom_id"]: r for r in _rows("rom_user") if r["user_id"] == regular["id"]}
+    blocked = {
+        h["entity_id"]
+        for h in _rows("hidden_entities")
+        if h["user_id"] == regular["id"]
+    }
+    siblings: dict[int, set[int]] = {}
+    for row in _rows("sibling_roms"):
+        siblings.setdefault(row["rom_id"], set()).add(row["sibling_rom_id"])
+    versions = {
+        case: {shown} | siblings.get(shown, set()) for case, shown in cases.items()
+    }
+
+    assert sessions == 500
+    for case, shown in cases.items():
+        assert len(versions[case]) >= 2
+        assert [
+            r for r in versions[case] if r in mine and mine[r]["is_main_sibling"]
+        ] == [shown]
+
+    times = {
+        case: [played[r] for r in members if played[r]]
+        for case, members in versions.items()
+    }
+    assert len(times["sum not max"]) >= 2
+    order = times["sum changes order"]
+    assert len(order) == 2
+    single = [
+        ms
+        for rom_id, ms in played.items()
+        if not siblings.get(rom_id) and max(order) < ms < sum(order)
+    ]
+    assert single
+    assert not played[cases["shown unplayed"]]
+    assert times["shown unplayed"]
+    assert any(
+        mine[r]["hidden"] and played[r] for r in versions["user hidden"] if r in mine
+    )
+    assert len(blocked) == 1
+    assert blocked <= versions["blocked"]
+    assert all(played[r] for r in blocked)
+    assert cases["blocked"] not in blocked
+
+
+def test_the_same_seed_plants_the_same_games(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    first = _seed_versions(monkeypatch, capsys, tmp_path)
+    second = _seed_versions(monkeypatch, capsys, tmp_path)
+
+    lines = [line for line in first.splitlines() if CASE_LINE.match(line)]
+    assert len(lines) == len(VERSION_CASES)
+    assert lines == [line for line in second.splitlines() if CASE_LINE.match(line)]
+
+
+@pytest.mark.parametrize("flags", [("--regular-sessions", "0"), ("--roms", "10")])
+def test_a_run_too_small_for_grouped_cases_still_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    flags: tuple[str, ...],
+) -> None:
+    out = _seed_versions(monkeypatch, capsys, tmp_path, *flags)
+
+    assert "Done in" in out
+    assert len(_version_cases(out)) < len(VERSION_CASES)
 
 
 def test_the_child_sees_only_rated_roms_up_to_its_age_and_the_parent_sees_all(
