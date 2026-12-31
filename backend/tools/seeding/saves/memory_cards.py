@@ -2,7 +2,7 @@ import uuid
 from pathlib import Path
 
 from sqlalchemy import Connection
-from tools.seeding.database import Insert, next_id, table
+from tools.seeding.database import bulk_insert, next_id, table
 from tools.seeding.files import PREFIX, label, seed_name, write_new
 
 from handler.filesystem import fs_asset_handler
@@ -14,9 +14,7 @@ from utils.memory_cards import content_hash_of_bytes
 CARD_EMULATORS = ("pcsx2", "dolphin")
 
 
-def memory_cards(
-    conn: Connection, insert: Insert, users: list[int], assets: Path | None
-) -> None:
+def memory_cards(conn: Connection, users: list[int], assets: Path | None) -> None:
     cards, versions = [], []
     card_id = next_id(conn, "memory_cards")
     version_id = next_id(conn, "memory_card_versions")
@@ -67,13 +65,13 @@ def memory_cards(
                     write_new(assets / folder / name, content)
                 version_id += 1
             card_id += 1
-    insert(conn, table("memory_cards"), cards)
-    insert(conn, table("memory_card_versions"), versions)
+    bulk_insert(conn, table("memory_cards"), cards)
+    bulk_insert(conn, table("memory_card_versions"), versions)
 
 
-def container_adoption(conn: Connection, insert: Insert, user_id: int) -> None:
+def container_adoption(conn: Connection, user_id: int) -> None:
     adopted: AdoptionOutcome = "adopt"
-    insert(
+    bulk_insert(
         conn,
         table("streaming_container_adoptions"),
         [

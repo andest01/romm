@@ -231,6 +231,8 @@ uv run tools/generate_test_data.py --wipe --roms 500
 
 `--help` is the complete reference. Log in as `admin_1` with the password `password`.
 
+The seeder won't add stub games to a library that already holds files, such as the mock `metroid.xci` from the setup steps above. Point `--library-path` at an empty folder, pass `--no-files`, or pass `--force` to seed beside them. A library the seeder filled has a `.romm-seed` file, so later runs accept it.
+
 A seed that was cut off leaves a partial library. `--check` says whether the last one finished. To benchmark a long play history, pass `--regular-sessions 100000`.
 
 When the seeder finishes, it prints a `branching saves` address. Open it, switch to the timeline view, and watch one playthrough fork. Who uses the flare to burn the bridge? Where did they make their first mistake?\*

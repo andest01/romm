@@ -6,7 +6,7 @@ from typing import Any, cast
 
 from tools.seeding.chance import Ids
 from tools.seeding.library.roms import Game
-from tools.seeding.users.accounts import PERSONAS, persona_rows
+from tools.seeding.users.accounts import PERSONAS, Persona, persona_rows
 from tools.seeding.users.play import (
     play_session_rows,
     record_plays,
@@ -77,12 +77,13 @@ def test_the_regular_has_favourites():
 def test_each_persona_gets_one_account_built_from_its_entry():
     rows = persona_rows(Ids({"users": 10}), "hash", NOW)
 
-    assert [row["username"] for row in rows] == [
-        f"{name}_{10 + index}" for index, name in enumerate(PERSONAS)
+    assert list(rows) == list(Persona) == list(PERSONAS)
+    assert [row["username"] for row in rows.values()] == [
+        f"{persona}_{10 + index}" for index, persona in enumerate(Persona)
     ]
-    assert list(PERSONAS) == ["parent", "child", "regular"]
-    for row, persona in zip(rows, PERSONAS.values(), strict=True):
-        assert (row["role"], row["age_limit"]) == (persona.role, persona.age_limit)
+    for persona, row in rows.items():
+        traits = PERSONAS[persona]
+        assert (row["role"], row["age_limit"]) == (traits.role, traits.age_limit)
 
 
 def test_an_added_row_has_the_same_columns_as_a_random_one():

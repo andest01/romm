@@ -4,11 +4,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Connection, select, update
-from tools.seeding.database import Insert, next_id, table
-from tools.seeding.saves.shared import game_file_keys, save_entry
-
-from islands.snapshots.content.manifest import snapshot_digest
-from models.snapshot import SnapshotKind
+from tools.seeding.database import bulk_insert, next_id, table
+from tools.seeding.saves.shared import channel_row, game_file_keys, snapshot_row
 
 SLOT_COUNT = 3
 
@@ -16,7 +13,6 @@ SLOT_COUNT = 3
 def channels_and_snapshots(
     conn: Connection,
     rng: random.Random,
-    insert: Insert,
     now: datetime,
     saves: list[dict[str, Any]],
     states: list[dict[str, Any]],
@@ -44,16 +40,15 @@ def channels_and_snapshots(
         game, file_key = games[rom_id], file_keys[rom_id]
         channel_id = uuid.UUID(int=rng.getrandbits(128), version=4)
         channels.append(
-            {
-                "id": channel_id,
-                "user_id": user_id,
-                "rom_id": rom_id,
-                "platform_id": game.platform_id,
-                **file_key.channel_columns(),
-                "label": rng.choice(["default", "Main run", "100% run", "Speedrun"]),
-                "is_public": number % 10 == 0,
-                "is_hardcore": False,
-            }
+            channel_row(
+                channel_id,
+                user_id,
+                rom_id,
+                game.platform_id,
+                file_key,
+                rng.choice(["default", "Main run", "100% run", "Speedrun"]),
+                number % 10 == 0,
+            )
         )
         bank_states = banked.get((user_id, rom_id), [])
         parent = None
@@ -71,22 +66,7 @@ def channels_and_snapshots(
                     }
                 )
             snapshots.append(
-                {
-                    "id": snapshot_id,
-                    "user_id": user_id,
-                    "author_user_id": user_id,
-                    "rom_id": rom_id,
-                    "channel_id": channel_id,
-                    "parent_snapshot_id": parent,
-                    "kind": SnapshotKind.CHANNEL,
-                    "is_public": False,
-                    "save_id": save["id"],
-                    "digest": snapshot_digest(save_entry(save), bank),
-                    "rom_sha1": file_key.sha1,
-                    "is_hardcore": False,
-                    "emulator": save["emulator"],
-                    "origin_device_id": save["origin_device_id"],
-                }
+                snapshot_row(snapshot_id, channel_id, parent, save, file_key, bank)
             )
             parent = snapshot_id
             snapshot_id += 1
@@ -105,9 +85,9 @@ def channels_and_snapshots(
                 }
             )
 
-    insert(conn, table("channels"), channels)
+    bulk_insert(conn, table("channels"), channels)
     for row in snapshots:
-        insert(conn, table("snapshots"), [row])
+        bulk_insert(conn, table("snapshots"), [row])
     saves_table, channels_table = table("saves"), table("channels")
     for channel_id, current, save_ids in currents:
         conn.execute(
@@ -120,6 +100,6 @@ def channels_and_snapshots(
             .where(channels_table.c.id == channel_id)
             .values(current_snapshot_id=current)
         )
-    insert(conn, table("snapshot_states"), banks)
-    insert(conn, table("snapshot_pins"), pins)
-    insert(conn, table("device_channel_sync"), syncs)
+    bulk_insert(conn, table("snapshot_states"), banks)
+    bulk_insert(conn, table("snapshot_pins"), pins)
+    bulk_insert(conn, table("device_channel_sync"), syncs)

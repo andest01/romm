@@ -146,6 +146,62 @@ def test_a_folder_that_cannot_be_written_is_reported_before_seeding(
     assert "[folder]" in err and "--library-path" in err
 
 
+def own_game(tmp_path: Path) -> Path:
+    game = tmp_path / "library" / "roms" / "switch" / "mine.xci"
+    game.parent.mkdir(parents=True)
+    game.write_text("mine")
+    return game
+
+
+def test_a_library_with_someone_elses_files_is_refused_before_writing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    game = own_game(tmp_path)
+
+    assert run(monkeypatch, tmp_path, *SMALL, "--wipe") == 1
+
+    err = capsys.readouterr().err
+    assert "[library-not-empty]" in err and str(tmp_path / "library") in err
+    assert "--force" in err and "--no-files" in err
+    assert [path for path in (tmp_path / "library").rglob("*") if path.is_file()] == [
+        game
+    ]
+
+
+def test_a_linked_platform_folder_counts_as_someone_elses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "library" / "roms").mkdir(parents=True)
+    (tmp_path / "library" / "roms" / "switch").symlink_to(tmp_path / "elsewhere")
+
+    assert run(monkeypatch, tmp_path, *SMALL, "--wipe") == 1
+
+    assert "[library-not-empty]" in capsys.readouterr().err
+    assert not any((tmp_path / "elsewhere").iterdir())
+
+
+@pytest.mark.parametrize("flag", ["--force", "--no-files"])
+def test_a_library_with_files_can_still_be_seeded_on_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, flag: str
+) -> None:
+    own_game(tmp_path)
+
+    assert run(monkeypatch, tmp_path, *SMALL, "--wipe", flag) == 0
+
+    assert not (tmp_path / "library" / ".romm-seed").exists()
+
+
+def test_a_library_the_seeder_filled_is_accepted_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "library" / "roms" / "switch").mkdir(parents=True)
+    assert run(monkeypatch, tmp_path, *SMALL, "--wipe") == 0
+    assert (tmp_path / "library" / ".romm-seed").is_file()
+
+    assert run(monkeypatch, tmp_path, *SMALL, "--wipe") == 0
+
+
 def test_a_crash_says_which_step_and_table_failed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

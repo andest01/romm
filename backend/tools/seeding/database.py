@@ -22,8 +22,6 @@ from tools.seeding.problems import step
 from handler.database.base_handler import sync_engine
 from models.base import BaseModel
 
-Insert = Callable[..., None]
-
 
 def table(name: str) -> Table:
     return BaseModel.metadata.tables[name]

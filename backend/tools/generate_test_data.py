@@ -86,6 +86,7 @@ from tools.seeding.saves.saves import save_rows  # noqa: E402
 from tools.seeding.saves.states import state_rows  # noqa: E402
 from tools.seeding.users.accounts import (  # noqa: E402
     PERSONAS,
+    Persona,
     persona_rows,
     user_rows,
 )
@@ -171,7 +172,7 @@ class Run:
 class People:
     rows: list[dict[str, Any]]
     ids: list[int]
-    personas: list[dict[str, Any]]
+    personas: dict[Persona, dict[str, Any]]
     devices: dict[int, list[str]]
 
 
@@ -304,8 +305,8 @@ def _seed_people(run: Run, platforms: list[dict[str, Any]]) -> People:
     users = user_rows(rng, ids, args.users, pw_hash, now)
     user_ids = [row["id"] for row in users]
     # Outside user_ids and the rng, so a persona changes no other seeded row.
-    personas = persona_rows(ids, pw_hash, now) if args.users else []
-    users.extend(personas)
+    personas = persona_rows(ids, pw_hash, now) if args.users else {}
+    users.extend(personas.values())
     devices, tokens, user_devices = devices_and_tokens(rng, ids, user_ids, now)
     firmware = firmware_rows(rng, ids, platforms, now)
 
@@ -321,6 +322,7 @@ def _seed_people(run: Run, platforms: list[dict[str, Any]]) -> People:
             if run.postgresql:
                 advance_sequences(conn)
         if args.files:
+            preflight.claim_library(args.library_path)
             firmware_files(Path(args.library_path), firmware)
     run.counts["platforms"] = len(platform_values)
     run.counts["users"] = len(users)
@@ -411,16 +413,15 @@ def _seed_social(run: Run, people: People, rom_ids: range) -> None:
         rom_ids,
         now,
     )
-    for persona in people.personas:
-        if persona["username"].startswith("regular_"):
-            plays += regular_session_rows(
-                random.Random(f"regular {args.seed}"),  # nosec B311 - fake data
-                ids,
-                persona["id"],
-                args.regular_sessions,
-                rom_ids,
-                now,
-            )
+    if regular := people.personas.get(Persona.REGULAR):
+        plays += regular_session_rows(
+            random.Random(f"regular {args.seed}"),  # nosec B311 - fake data
+            ids,
+            regular["id"],
+            args.regular_sessions,
+            rom_ids,
+            now,
+        )
     record_plays(ids, run.rom_users, plays)
 
     if not args.dry_run:
@@ -509,17 +510,17 @@ def _seed(args: argparse.Namespace, image_pool: ProcessPoolExecutor | None) -> i
         list(drawing)
 
     if not args.dry_run:
+        draw = partial(image_pool.map, chunksize=16) if image_pool else map
         with step("adding saves and player data"), sync_engine.begin() as conn:
             seed_player_data(
                 conn,
-                bulk_insert,
                 seed=args.seed,
                 now=now,
                 user_ids=people.ids,
                 first_rom_id=first_rom_id,
                 assets=Path(args.assets_path) if args.files else None,
                 library=Path(args.library_path) if args.files else None,
-                draw=partial(image_pool.map, chunksize=16) if image_pool else map,
+                draw=draw if args.images else None,
             )
             if postgresql:
                 advance_sequences(conn)
@@ -564,10 +565,8 @@ def _report(run: Run, people: People, elapsed: float, images_written: int) -> No
             f"\nLogin with username '{people.rows[0]['username']}' "
             "and the password passed via --password (default: 'password')."
         )
-        for row in people.personas:
-            print(
-                f"  {row['username']}: {PERSONAS[row['username'].split('_')[0]].about}"
-            )
+        for persona, row in people.personas.items():
+            print(f"  {row['username']}: {PERSONAS[persona].about}")
     print(f"\nWhat was seeded and how to use it: {DOCS}")
 
 

@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy import Connection, bindparam, select, update
 from tools.seeding.database import table
-from tools.seeding.images.art import picture
+from tools.seeding.images.art import picture, placeholder_picture
 from tools.seeding.library.tunes import track_audio
 
 from models.base import with_file_name_parts
@@ -64,7 +64,7 @@ def label_assets(
     name: str,
     users: list[int],
     assets: Path | None,
-    draw: Callable[..., Any] = map,
+    draw: Callable[..., Any] | None = None,
 ) -> list[dict[str, Any]]:
     source = table(name)
     kind = name.rstrip("s")
@@ -103,8 +103,11 @@ def label_assets(
                 emulator=row.get("emulator"),
             )
         )
-    if name == "screenshots":
-        contents = list(draw(picture, [row["rom_id"] for row in rows], contents))
+    if name == "screenshots" and assets:
+        if draw:
+            contents = list(draw(picture, [row["rom_id"] for row in rows], contents))
+        else:
+            contents = [placeholder_picture()] * len(rows)
 
     renames: list[dict[str, Any]] = []
     for row, file_name, content in zip(rows, names, contents, strict=True):

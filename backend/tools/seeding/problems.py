@@ -13,6 +13,7 @@ CODES = {
     "cannot-connect": "The database did not accept the connection, or dropped it",
     "old-schema": "The database does not have the tables this code expects",
     "folder": "A folder for seeded files cannot be written",
+    "library-not-empty": "The library holds files the seeder did not put there",
     "already-seeded": "This database already holds the library this seed makes",
     "database-error": "The database rejected a statement",
     "unexpected": "The seeder hit an error it does not know",

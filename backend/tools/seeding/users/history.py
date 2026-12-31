@@ -2,7 +2,7 @@ import random
 from datetime import datetime, timedelta
 
 from sqlalchemy import Connection
-from tools.seeding.database import Insert, table
+from tools.seeding.database import bulk_insert, table
 
 from models.audit_event import AuditAction
 
@@ -10,7 +10,6 @@ from models.audit_event import AuditAction
 def audit_removed_and_steam(
     conn: Connection,
     rng: random.Random,
-    insert: Insert,
     users: list[int],
     rom_ids: list[int],
     now: datetime,
@@ -49,6 +48,6 @@ def audit_removed_and_steam(
                 "last_played_at": now,
             }
         )
-    insert(conn, table("audit_events"), audits)
-    insert(conn, table("deleted_assets"), deleted)
-    insert(conn, table("steam_library_entries"), steam)
+    bulk_insert(conn, table("audit_events"), audits)
+    bulk_insert(conn, table("deleted_assets"), deleted)
+    bulk_insert(conn, table("steam_library_entries"), steam)

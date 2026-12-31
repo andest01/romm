@@ -40,13 +40,16 @@ class Shelf:
     sibling_seed: dict[int, dict[str, Any]] = field(default_factory=dict)
     # Guards the unique (platform_id, fs_name) index across every batch.
     fs_names_by_platform: dict[int, set[str]] = field(default_factory=dict)
-    games_dirs: dict[str, str] = field(default_factory=dict)
+    games_dirs: dict[tuple[str, str], str] = field(default_factory=dict)
 
-    def games_dir(self, slug: str) -> str:
-        if slug not in self.games_dirs:
+    def games_dir(self, slug: str, wildcard: str) -> str:
+        if (slug, wildcard) not in self.games_dirs:
             structure = cm.get_config().default_structure
-            self.games_dirs[slug] = structure.games_dir(slug)
-        return self.games_dirs[slug]
+            levels = (level.literal or wildcard for level in structure.levels)
+            self.games_dirs[slug, wildcard] = "/".join(
+                (structure.platform_path(slug), *levels)
+            )
+        return self.games_dirs[slug, wildcard]
 
 
 @dataclass
@@ -167,7 +170,7 @@ def new_rom(
         path_cover_s = path_cover_l = ""
         path_screenshots = []
 
-    rom_folder = shelf.games_dir(platform["slug"])
+    rom_folder = shelf.games_dir(platform["slug"], f["region"])
     row = {
         "id": rid,
         "platform_id": platform["id"],

@@ -4,12 +4,11 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from sqlalchemy import Connection, select, update
-from tools.seeding.database import Insert, next_id, table
+from tools.seeding.database import bulk_insert, next_id, table
 from tools.seeding.files import label, seed_name, slug, write_new
-from tools.seeding.saves.shared import game_file_keys, save_entry
+from tools.seeding.saves.shared import channel_row, game_file_keys, snapshot_row
 
 from handler.filesystem import fs_asset_handler
-from islands.snapshots.content.manifest import snapshot_digest
 from models.assets import SaveFormat, SaveShape
 from models.base import with_file_name_parts
 from models.snapshot import SnapshotKind
@@ -60,7 +59,6 @@ ADMIN_PLAYTHROUGH = (
 
 def branching_story(
     conn: Connection,
-    insert: Insert,
     user_id: int,
     playthrough: tuple[Moment, ...],
     first_rom_id: int,
@@ -101,20 +99,19 @@ def branching_story(
         name: uuid.uuid5(uuid.NAMESPACE_URL, f"romm-seed/{user_id}/{game.id}/{name}")
         for name in dict.fromkeys(moment.channel for moment in playthrough)
     }
-    insert(
+    bulk_insert(
         conn,
         table("channels"),
         [
-            {
-                "id": channel_id,
-                "user_id": user_id,
-                "rom_id": game.id,
-                "platform_id": game.platform_id,
-                **file_key.channel_columns(),
-                "label": name,
-                "is_public": name == SPEEDRUN,
-                "is_hardcore": False,
-            }
+            channel_row(
+                channel_id,
+                user_id,
+                game.id,
+                game.platform_id,
+                file_key,
+                name,
+                name == SPEEDRUN,
+            )
             for name, channel_id in channels.items()
         ],
     )
@@ -167,32 +164,20 @@ def branching_story(
             "created_at": when,
             "updated_at": when,
         }
-        insert(conn, saves, [save])
-        insert(
+        bulk_insert(conn, saves, [save])
+        snapshot = snapshot_row(
+            snapshot_id,
+            channels[moment.channel],
+            placed[moment.parent] if moment.parent else None,
+            save,
+            file_key,
+            {},
+            moment.kind,
+        )
+        bulk_insert(
             conn,
             table("snapshots"),
-            [
-                {
-                    "id": snapshot_id,
-                    "user_id": user_id,
-                    "author_user_id": user_id,
-                    "rom_id": game.id,
-                    "channel_id": channels[moment.channel],
-                    "parent_snapshot_id": (
-                        placed[moment.parent] if moment.parent else None
-                    ),
-                    "kind": moment.kind,
-                    "is_public": False,
-                    "save_id": save_id,
-                    "digest": snapshot_digest(save_entry(save), {}),
-                    "rom_sha1": file_key.sha1,
-                    "is_hardcore": False,
-                    "emulator": "retroarch",
-                    "origin_device_id": device,
-                    "created_at": when,
-                    "updated_at": when,
-                }
-            ],
+            [{**snapshot, "created_at": when, "updated_at": when}],
         )
         if assets:
             write_new(assets / folder / file_name, content)
@@ -203,14 +188,14 @@ def branching_story(
         snapshot_id += 1
 
     channels_table = table("channels")
-    for name, snapshot in current.items():
+    for name, latest in current.items():
         conn.execute(
             update(channels_table)
             .where(channels_table.c.id == channels[name])
-            .values(current_snapshot_id=snapshot)
+            .values(current_snapshot_id=latest)
         )
     parents = [moment.parent for moment in playthrough if moment.parent]
-    insert(
+    bulk_insert(
         conn,
         table("snapshot_pins"),
         [

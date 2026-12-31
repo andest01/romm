@@ -3,7 +3,7 @@ from typing import Any
 
 from sqlalchemy import Connection, select
 from tools.seeding.chance import Ids
-from tools.seeding.database import Insert, next_id, table
+from tools.seeding.database import bulk_insert, next_id, table
 from tools.seeding.library.audio import SECONDS
 from tools.seeding.library.rom_files import file_row
 from tools.seeding.library.roms import Game
@@ -118,7 +118,7 @@ def favorite_tracks(conn: Connection) -> list[int]:
     return favored
 
 
-def playlists_and_favorites(conn: Connection, insert: Insert, users: list[int]) -> None:
+def playlists_and_favorites(conn: Connection, users: list[int]) -> None:
     files = table("rom_files")
     tracks = list(
         conn.scalars(
@@ -147,6 +147,6 @@ def playlists_and_favorites(conn: Connection, insert: Insert, users: list[int]) 
         ]
         favorites += [{"user_id": user_id, "rom_file_id": t} for t in favored]
         playlist_id += 1
-    insert(conn, table("music_playlists"), playlists)
-    insert(conn, table("music_playlist_tracks"), entries)
-    insert(conn, table("music_favorite_tracks"), favorites)
+    bulk_insert(conn, table("music_playlists"), playlists)
+    bulk_insert(conn, table("music_playlist_tracks"), entries)
+    bulk_insert(conn, table("music_favorite_tracks"), favorites)

@@ -10,6 +10,7 @@ from tools.seeding.problems import SeedError
 from handler.database.base_handler import sync_engine
 
 ALEMBIC_FOLDER = Path(__file__).resolve().parents[2] / "alembic"
+LIBRARY_MARKER = ".romm-seed"
 
 
 def head_revision() -> str:
@@ -60,6 +61,19 @@ def folder(flag: str, path: str) -> None:
         )
 
 
+def library_is_ours(path: str) -> bool:
+    root = Path(path)
+    return (root / LIBRARY_MARKER).is_file() or not any(
+        entry.is_symlink() or not entry.is_dir() for entry in root.rglob("*")
+    )
+
+
+def claim_library(path: str) -> None:
+    if library_is_ours(path):
+        Path(path).mkdir(parents=True, exist_ok=True)
+        (Path(path) / LIBRARY_MARKER).touch()
+
+
 def check(args: argparse.Namespace) -> None:
     if args.dry_run:
         return
@@ -69,3 +83,10 @@ def check(args: argparse.Namespace) -> None:
     if args.files:
         folder("--assets-path", args.assets_path)
         folder("--library-path", args.library_path)
+        if not args.force and not library_is_ours(args.library_path):
+            raise SeedError(
+                "library-not-empty",
+                f"{args.library_path} holds files the seeder did not put there",
+                "Pass --library-path with an empty folder, --no-files to write none, "
+                "or --force to add stub games beside yours",
+            )

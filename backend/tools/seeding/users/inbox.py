@@ -1,13 +1,11 @@
 from sqlalchemy import Connection
-from tools.seeding.database import Insert, table
+from tools.seeding.database import bulk_insert, table
 
 from utils.secret_box import seal
 
 
-def notifications_and_channels(
-    conn: Connection, insert: Insert, users: list[int]
-) -> None:
-    insert(
+def notifications_and_channels(conn: Connection, users: list[int]) -> None:
+    bulk_insert(
         conn,
         table("notifications"),
         [
@@ -22,7 +20,7 @@ def notifications_and_channels(
             for user_id in users
         ],
     )
-    insert(
+    bulk_insert(
         conn,
         table("notification_channels"),
         [

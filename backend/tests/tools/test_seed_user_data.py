@@ -9,6 +9,7 @@ import pytest
 import sqlalchemy as sa
 from tests.factories import make_save
 from tools import generate_test_data
+from tools.seeding import files as seed_files
 from tools.seeding.database import advance_sequences
 
 from config.config_manager import config_manager as cm
@@ -112,6 +113,23 @@ def test_screenshots_are_pictures_and_games_have_stub_files(monkeypatch, tmp_pat
     for row in rows("rom_files"):
         path = tmp_path / "library" / row["file_path"] / row["file_name"]
         assert path.is_file() is (row["rom_id"] not in gone)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ("--no-images",),
+        ("--images", "--image-limit=0", "--no-files"),
+    ],
+)
+def test_no_screenshot_is_drawn_when_the_flags_say_not_to(monkeypatch, tmp_path, flags):
+    drawn = []
+    monkeypatch.setattr(seed_files, "picture", lambda *args: drawn.append(args))
+
+    seed(monkeypatch, tmp_path, f"--resources-path={tmp_path / 'resources'}", *flags)
+
+    assert rows("screenshots")
+    assert drawn == []
 
 
 async def test_a_scan_finds_exactly_the_games_that_were_seeded(monkeypatch, tmp_path):
@@ -259,7 +277,8 @@ def test_screenshot_pictures_are_drawn_by_the_workers(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ProcessPoolExecutor, "map", spy)
 
-    seed(monkeypatch, tmp_path, "--image-workers", "2")
+    images = ["--images", "--image-limit=0", f"--resources-path={tmp_path / 'res'}"]
+    seed(monkeypatch, tmp_path, "--image-workers", "2", *images)
 
     assert "picture" in drawn
     for row in rows("screenshots"):
@@ -381,6 +400,40 @@ def test_adding_to_a_library_writes_no_files_for_games_already_in_it(
         if (library / row["file_path"] / row["file_name"]).exists()
     ]
     assert written == []
+
+
+@pytest.mark.parametrize(
+    "layout",
+    ["{platform}/{region}/{game}", "roms/{platform}/{region}/discs/{category}/{game}"],
+)
+async def test_a_scan_finds_the_games_under_wildcard_folders(
+    monkeypatch, tmp_path, layout
+):
+    config = cm.get_config()
+    monkeypatch.setitem(
+        config.__dict__, "default_structure", parse_structure_template(layout)
+    )
+    monkeypatch.setattr(cm, "get_config", lambda: config)
+
+    seed(monkeypatch, tmp_path)
+
+    monkeypatch.setattr(fs_rom_handler, "base_path", (tmp_path / "library").resolve())
+    games = rows("roms")
+    firmware = {row["file_path"] for row in rows("firmware")}
+    for platform in rows("platforms"):
+        seeded = {
+            (game["fs_path"], game["fs_name"])
+            for game in games
+            if game["platform_id"] == platform["id"] and not game["missing_from_fs"]
+        }
+        if not seeded:
+            continue
+        found = await fs_rom_handler.get_roms(Platform(fs_slug=platform["fs_slug"]))
+        assert {
+            (rom["fs_path"], rom["fs_name"])
+            for rom in found
+            if rom["fs_path"] not in firmware
+        } == seeded
 
 
 @pytest.mark.parametrize("layout", ["roms/{platform}/{game}", "{platform}/roms/{game}"])

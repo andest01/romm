@@ -4,7 +4,7 @@ from typing import Any
 
 from sqlalchemy import Connection, select
 from tools.seeding.chance import Ids
-from tools.seeding.database import Insert, table
+from tools.seeding.database import bulk_insert, table
 from tools.seeding.library.rom_files import file_row
 from tools.seeding.library.roms import Game
 
@@ -23,9 +23,7 @@ def manual_file(rng: random.Random, ids: Ids, game: Game) -> dict[str, Any]:
     return row
 
 
-def reading_progress(
-    conn: Connection, insert: Insert, users: list[int], now: datetime
-) -> None:
+def reading_progress(conn: Connection, users: list[int], now: datetime) -> None:
     files = table("rom_files")
     manuals = list(
         conn.scalars(
@@ -35,7 +33,7 @@ def reading_progress(
             .limit(60)
         ).all()
     )
-    insert(
+    bulk_insert(
         conn,
         table("rom_file_user"),
         [
@@ -54,7 +52,7 @@ def reading_progress(
     documented = set(
         conn.scalars(select(table("rom_file_doc_meta").c.rom_file_id)).all()
     )
-    insert(
+    bulk_insert(
         conn,
         table("rom_file_doc_meta"),
         [

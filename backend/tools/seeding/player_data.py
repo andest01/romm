@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Connection, select
-from tools.seeding.database import Insert, table
+from tools.seeding.database import table
 from tools.seeding.files import game_files, label_assets
 from tools.seeding.library.manuals import reading_progress
 from tools.seeding.library.music import playlists_and_favorites
@@ -20,7 +20,6 @@ from tools.seeding.users.visibility import hidden_roms_and_overrides
 
 def seed_player_data(
     conn: Connection,
-    insert: Insert,
     *,
     seed: int,
     now: datetime,
@@ -28,7 +27,7 @@ def seed_player_data(
     first_rom_id: int,
     assets: Path | None,
     library: Path | None,
-    draw: Callable[..., Any],
+    draw: Callable[..., Any] | None,
 ) -> None:
     rng = random.Random(seed)  # nosec B311 - fake data, not security-sensitive
     users_table, roms = table("users"), table("roms")
@@ -47,19 +46,19 @@ def seed_player_data(
     states = label_assets(conn, "states", users, assets)
     label_assets(conn, "screenshots", users, assets, draw)
     game_files(conn, library, first_rom_id)
-    channels_and_snapshots(conn, rng, insert, now, saves, states)
+    channels_and_snapshots(conn, rng, now, saves, states)
     story = branching_story(
-        conn, insert, users[0], ADMIN_PLAYTHROUGH, first_rom_id, assets, now
+        conn, users[0], ADMIN_PLAYTHROUGH, first_rom_id, assets, now
     )
     if story:
         print(f"  branching saves: /rom/{story}?tab=save-data, timeline view")
-    memory_cards(conn, insert, users, assets)
-    playlists_and_favorites(conn, insert, users)
-    reading_progress(conn, insert, users, now)
+    memory_cards(conn, users, assets)
+    playlists_and_favorites(conn, users)
+    reading_progress(conn, users, now)
     if not rom_ids:
         return
-    hidden_roms_and_overrides(conn, insert, users, rom_ids)
-    notifications_and_channels(conn, insert, users)
-    audit_removed_and_steam(conn, rng, insert, users, rom_ids, now)
-    container_adoption(conn, insert, users[0])
-    similar_roms(conn, insert, rom_ids)
+    hidden_roms_and_overrides(conn, users, rom_ids)
+    notifications_and_channels(conn, users)
+    audit_removed_and_steam(conn, rng, users, rom_ids, now)
+    container_adoption(conn, users[0])
+    similar_roms(conn, rom_ids)

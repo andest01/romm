@@ -1,5 +1,6 @@
 import random
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Final, NamedTuple
 
 from tools.seeding.chance import Ids, rand_past
@@ -9,7 +10,13 @@ from models.user import Role
 CHILD_AGE_LIMIT: Final = 10
 
 
-class Persona(NamedTuple):
+class Persona(StrEnum):
+    PARENT = "parent"
+    CHILD = "child"
+    REGULAR = "regular"
+
+
+class Traits(NamedTuple):
     role: Role
     about: str
     age_limit: int | None = None
@@ -17,43 +24,43 @@ class Persona(NamedTuple):
 
 
 PERSONAS: Final = {
-    "parent": Persona(Role.ADMIN, "admin, sees every ROM"),
-    "child": Persona(
+    Persona.PARENT: Traits(Role.ADMIN, "admin, sees every ROM"),
+    Persona.CHILD: Traits(
         Role.USER,
         f"age limit {CHILD_AGE_LIMIT}, unrated ROMs hidden",
         age_limit=CHILD_AGE_LIMIT,
         hide_unrated=True,
     ),
-    "regular": Persona(Role.USER, "years of play, mostly on five games"),
+    Persona.REGULAR: Traits(Role.USER, "years of play, mostly on five games"),
 }
 
 
-def persona_rows(ids: Ids, pw_hash: str, now: datetime) -> list[dict[str, Any]]:
+def persona_rows(
+    ids: Ids, pw_hash: str, now: datetime
+) -> dict[Persona, dict[str, Any]]:
     """One account for each kind of person worth logging in as by hand."""
-    rows = []
-    for name, persona in PERSONAS.items():
+    rows = {}
+    for persona, traits in PERSONAS.items():
         uid = ids.take("users")
-        username = f"{name}_{uid}"
-        rows.append(
-            {
-                "id": uid,
-                "username": username,
-                "hashed_password": pw_hash,
-                "email": f"{username}@example.com",
-                "enabled": True,
-                "role": persona.role,
-                "avatar_path": "",
-                "last_login": now,
-                "last_active": now,
-                "ra_username": "",
-                "ra_progression": {},
-                "ui_settings": {"theme": "dark", "uiVersion": "v2"},
-                "age_limit": persona.age_limit,
-                "hide_unrated_roms": persona.hide_unrated,
-                "created_at": now,
-                "updated_at": now,
-            }
-        )
+        username = f"{persona}_{uid}"
+        rows[persona] = {
+            "id": uid,
+            "username": username,
+            "hashed_password": pw_hash,
+            "email": f"{username}@example.com",
+            "enabled": True,
+            "role": traits.role,
+            "avatar_path": "",
+            "last_login": now,
+            "last_active": now,
+            "ra_username": "",
+            "ra_progression": {},
+            "ui_settings": {"theme": "dark", "uiVersion": "v2"},
+            "age_limit": traits.age_limit,
+            "hide_unrated_roms": traits.hide_unrated,
+            "created_at": now,
+            "updated_at": now,
+        }
     return rows
 
 

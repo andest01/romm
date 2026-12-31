@@ -91,6 +91,11 @@ def build_parser() -> Parser:
         help="Labelled stub saves, states and games (default: on)",
     )
     disk.add_argument(
+        "--force",
+        action="store_true",
+        help="Add stub games to a library that already holds other files",
+    )
+    disk.add_argument(
         "--assets-path",
         default=ASSETS_BASE_PATH,
         help=f"Folder for saves and states (default: {ASSETS_BASE_PATH})",

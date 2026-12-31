@@ -171,6 +171,12 @@ def picture(rom_id: int, content: bytes) -> bytes:
     return buffer.getvalue()
 
 
+def placeholder_picture() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (1, 1)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
 @lru_cache(maxsize=256)
 def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=size)

@@ -1,8 +1,8 @@
 from sqlalchemy import Connection, select
-from tools.seeding.database import Insert, table
+from tools.seeding.database import bulk_insert, table
 
 
-def similar_roms(conn: Connection, insert: Insert, rom_ids: list[int]) -> None:
+def similar_roms(conn: Connection, rom_ids: list[int]) -> None:
     pairs = {
         (rom_ids[i], rom_ids[i + 1]) for i in range(0, min(len(rom_ids) - 1, 200), 2)
     }
@@ -16,7 +16,7 @@ def similar_roms(conn: Connection, insert: Insert, rom_ids: list[int]) -> None:
             )
         ).all()
     }
-    insert(
+    bulk_insert(
         conn,
         known,
         [
