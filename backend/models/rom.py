@@ -1164,6 +1164,10 @@ class Rom(BaseModel):
         Index("idx_roms_csdb_id", "csdb_id"),
         Index("idx_roms_steam_id", "steam_id"),
         Index("idx_roms_gog_id", "gog_id"),
+        Index("idx_roms_arcadedb_id", "arcadedb_id"),
+        Index("idx_roms_ifdb_id", "ifdb_id"),
+        Index("idx_roms_gamelist_id", "gamelist_id"),
+        Index("idx_roms_libretro_id", "libretro_id"),
         Index("idx_roms_title_id", "title_id"),
         # Searching the gallery by a hash digest
         Index("idx_roms_crc_hash", "crc_hash"),
