@@ -395,6 +395,29 @@ def test_the_play_session_sync_link_revision_reverses_and_replays():
         assert _schema_of(connection, "play_sessions") == before
 
 
+def test_the_unused_index_revision_reverses_and_replays():
+    migration = _load_migration("0182_drop_unused_rom_indexes.py")
+
+    with sync_engine.begin() as connection:
+        dropped = {migration.SGDB_INDEX}
+        if is_postgresql(connection):
+            dropped |= {name for name, _ in migration.POSTGRESQL_TRIGRAM_INDEXES}
+        before = _schema_of(connection, "roms")
+        assert not dropped & before[1].keys()
+
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            assert (
+                _schema_of(connection, "roms")[1].keys() - before[1].keys() == dropped
+            )
+
+            migration.downgrade()
+            migration.upgrade()
+            migration.upgrade()
+
+        assert _schema_of(connection, "roms") == before
+
+
 def test_the_rom_user_note_columns_revision_reverses_and_replays():
     migration = _load_migration("0179_drop_rom_user_note_columns.py")
     columns = ("note_raw_markdown", "note_is_public")

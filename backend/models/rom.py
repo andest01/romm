@@ -1142,7 +1142,6 @@ class Rom(BaseModel):
         Index("idx_roms_moby_id", "moby_id"),
         Index("idx_roms_ss_id", "ss_id"),
         Index("idx_roms_ra_id", "ra_id", "id", "name_sort_key"),
-        Index("idx_roms_sgdb_id", "sgdb_id"),
         Index("idx_roms_launchbox_id", "launchbox_id"),
         Index("idx_roms_hasheous_id", "hasheous_id"),
         Index("idx_roms_tgdb_id", "tgdb_id"),

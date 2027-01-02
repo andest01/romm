@@ -145,8 +145,6 @@ AUTOGENERATE_EXEMPT_INDEX_NAMES = (
             ROMS_SEARCH_TITLES_FULLTEXT_INDEX,
             ROMS_SEARCH_TRGM_INDEX,
             ROMS_SEARCH_COVER_INDEX,
-            "idx_roms_name_trgm",
-            "idx_roms_fs_name_trgm",
         }
     )
     | frozenset(name for _, name, _ in POSTGRESQL_FK_INDEXES)
