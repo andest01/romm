@@ -163,12 +163,7 @@ from .roms.gallery_buckets import (
     splits_by_local_year,
 )
 from .roms.sibling_groups import sibling_group_key
-from .roms.version_rank import (
-    prerelease_rank,
-    region_rank,
-    repair_wrong_ranks,
-    representative_order,
-)
+from .roms.version_order import prerelease_rank, region_rank, representative_order
 
 type RomSelect = Select[Rom]
 
@@ -4551,21 +4546,17 @@ class DBRomsHandler(DBBaseHandler):
         """
         session.execute(Analyze(RomIdentityKey.__tablename__))
 
-    def rebuild_sibling_groups(self, platform_ids: Iterable[int] | None = None) -> int:
-        """Recompute the sibling groups on `platform_ids`, or on every platform when None.
-
-        Returns:
-            How many ROMs had the wrong group or version rank.
-        """
-        scope = None if platform_ids is None else set(platform_ids)
-        self._rebuild_groups(scope)
-        return repair_wrong_ranks(scope)
-
     @begin_session
-    def _rebuild_groups(
-        self, platform_ids: set[int] | None, session: Session = INJECTED_SESSION
+    def rebuild_sibling_groups(
+        self,
+        platform_ids: Iterable[int] | None = None,
+        *,
+        session: Session = INJECTED_SESSION,
     ) -> None:
-        sibling_groups.rebuild(session, platform_ids)
+        """Recompute the sibling groups on `platform_ids`, or on every platform when None."""
+        sibling_groups.rebuild(
+            session, None if platform_ids is None else set(platform_ids)
+        )
 
     @begin_session
     def regroup_siblings(

@@ -72,6 +72,8 @@ def _assert_gallery_values_match(rom_id: int) -> None:
     assert facets.added_at == rom.created_at
     assert facets.missing == rom.missing_from_fs
     assert facets.physical == rom.is_physical
+    assert facets.version_name == rom.fs_name_no_ext
+    assert facets.primary_region == rom.generated_primary_region
 
 
 class TestRomFacets:
@@ -185,6 +187,8 @@ class TestRomFacets:
                 "fs_size_bytes": 5_000_000_000,
                 "missing_from_fs": True,
                 "is_physical": True,
+                "fs_name": "Zephyr Quest (Japan) (Beta).zip",
+                "regions": ["Japan"],
                 "igdb_metadata": {
                     "total_rating": "81.37",
                     "first_release_date": 700_000_000,
@@ -201,6 +205,9 @@ class TestRomFacets:
         assert facets.release_date is not None
         assert facets.hltb_main_story is not None
         assert facets.missing and facets.physical
+        assert facets.version_name == "Zephyr Quest (Japan) (Beta)"
+        assert facets.primary_region == "Japan"
+        assert facets.prerelease
 
     def test_titles_stay_searchable_after_a_rename(self, rom: Rom):
         db_rom_handler.update_rom(rom.id, {"name": "Zephyr Quest"})

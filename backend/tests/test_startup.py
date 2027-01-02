@@ -88,20 +88,6 @@ def test_enqueue_recompute_name_sort_keys_when_the_articles_change(
         enqueue_task.assert_not_called()
 
 
-def test_every_start_checks_the_version_ranks(mocker, enqueue_task):
-    free_id = mocker.patch.object(startup, "_free_finished_job_id")
-
-    startup._enqueue_recompute_version_ranks()
-
-    free_id.assert_called_once_with(startup.RECOMPUTE_VERSION_RANKS_JOB_ID)
-    enqueue_task.assert_called_once_with(
-        "recompute_version_ranks",
-        job_id=startup.RECOMPUTE_VERSION_RANKS_JOB_ID,
-        unique=True,
-        retry=startup.BACKFILL_RETRY,
-    )
-
-
 @pytest.mark.parametrize(
     ("status", "freed"),
     [

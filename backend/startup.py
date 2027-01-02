@@ -44,7 +44,6 @@ tracer = trace.get_tracer(__name__)
 
 RECOMPUTE_SAVE_HASHES_JOB_ID = "recompute_save_content_hashes_bootstrap"
 RECOMPUTE_NAME_SORT_KEYS_JOB_ID = "recompute_name_sort_keys_bootstrap"
-RECOMPUTE_VERSION_RANKS_JOB_ID = "recompute_version_ranks_bootstrap"
 CONVERT_IMAGES_TO_WEBP_JOB_ID = "convert_images_to_webp_bootstrap"
 UPDATE_LAUNCHBOX_METADATA_JOB_ID = "update_launchbox_metadata_bootstrap"
 UPDATE_SWITCH_TITLEDB_JOB_ID = "update_switch_titledb_bootstrap"
@@ -129,12 +128,6 @@ def _enqueue_recompute_name_sort_keys_if_needed() -> None:
         # Keyed by the list; a queued or running job for it still blocks a duplicate.
         job_id = f"{RECOMPUTE_NAME_SORT_KEYS_JOB_ID}_{articles_digest(articles)}"
         _enqueue_backfill("recompute_name_sort_keys", job_id, free_finished=True)
-
-
-def _enqueue_recompute_version_ranks() -> None:
-    _enqueue_backfill(
-        "recompute_version_ranks", RECOMPUTE_VERSION_RANKS_JOB_ID, free_finished=True
-    )
 
 
 def _enqueue_convert_images_to_webp() -> None:
@@ -296,7 +289,6 @@ async def main() -> None:
 
         _enqueue_recompute_save_hashes_if_needed()
         _enqueue_recompute_name_sort_keys_if_needed()
-        _enqueue_recompute_version_ranks()
 
         try:
             await _rebuild_outdated_metadata_stores()

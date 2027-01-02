@@ -9,10 +9,10 @@ from tests.factories import make_rom
 from tests.sql_dialects import MARIADB_DIALECT, POSTGRESQL_DIALECT, compile_sql
 
 from handler.database.base_handler import sync_session
-from handler.database.roms.version_rank import PRERELEASE_PATTERN, prerelease_rank
+from handler.database.roms.version_order import PRERELEASE_PATTERN, prerelease_rank
 from models.base import PRERELEASE_FILENAME_TAGS
 from models.platform import Platform
-from models.rom import Rom
+from models.rom import Rom, RomFacets
 
 
 def _ilike_rule(name: str) -> bool:
@@ -85,5 +85,9 @@ def test_the_rank_on_a_real_row(platform: Platform, stem: str, rank: int):
 
     with sync_session.begin() as session:
         result = session.scalar(select(prerelease_rank()).where(Rom.id == rom.id))
+        stored = session.scalar(
+            select(RomFacets.prerelease).where(RomFacets.rom_id == rom.id)
+        )
 
     assert result == rank
+    assert stored == bool(rank)

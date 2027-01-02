@@ -878,7 +878,6 @@ class RomFacets(BaseModel):
             "name_sort_key",
             "rom_id",
             "group_id",
-            "version_rank",
             "platform_id",
             "min_age",
             "matched",
@@ -894,7 +893,9 @@ class RomFacets(BaseModel):
         Index(
             "idx_roms_facets_group",
             "group_id",
-            "version_rank",
+            "prerelease",
+            "primary_region",
+            "version_name",
             "rom_id",
             "platform_id",
             "min_age",
@@ -912,7 +913,6 @@ class RomFacets(BaseModel):
             "name_sort_key",
             "rom_id",
             "group_id",
-            "version_rank",
             "min_age",
             "matched",
             "missing",
@@ -923,7 +923,6 @@ class RomFacets(BaseModel):
             "idx_roms_facets_rom",
             "rom_id",
             "group_id",
-            "version_rank",
             "platform_id",
             "min_age",
             "matched",
@@ -984,7 +983,11 @@ class RomFacets(BaseModel):
     min_age: Mapped[int | None] = mapped_column(Integer(), default=None)
 
     group_id: Mapped[int | None] = mapped_column(Integer(), default=None)
-    version_rank: Mapped[int] = mapped_column(SmallInteger(), server_default="1")
+    prerelease: Mapped[bool] = mapped_column(server_default=false())
+    primary_region: Mapped[str | None] = mapped_column(String(length=50), default=None)
+    version_name: Mapped[str | None] = mapped_column(
+        String(length=FILE_NAME_MAX_LENGTH), default=None
+    )
     matched: Mapped[bool] = mapped_column(server_default=false())
     missing: Mapped[bool] = mapped_column(server_default=false())
     physical: Mapped[bool] = mapped_column(server_default=false())

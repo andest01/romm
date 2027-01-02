@@ -418,7 +418,6 @@ def test_the_unused_index_revision_reverses_and_replays():
         assert _schema_of(connection, "roms") == before
 
 
-@pytest.mark.leaves_wrong_ranks
 def test_the_wider_facets_revision_reverses_replays_and_fills(platform: Platform):
     migration = _load_migration("0183_widen_roms_facets.py")
     first = make_rom(
@@ -784,6 +783,7 @@ def test_the_sibling_groups_revision_reverses_replays_and_backfills(
 
             migration.upgrade()
             migration.upgrade()
+            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
 
         groups = connection.execute(
             sa.text("SELECT rom_id, group_id FROM rom_sibling_groups")
@@ -1299,7 +1299,6 @@ def test_the_gog_identity_keys_revision_groups_a_platforms_copies(
         }
 
 
-@pytest.mark.leaves_wrong_ranks
 @pytest.mark.parametrize(
     ("field", "provider"), [("demozoo_id", 10), ("pouet_id", 11), ("csdb_id", 12)]
 )

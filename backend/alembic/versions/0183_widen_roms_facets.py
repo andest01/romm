@@ -11,6 +11,7 @@ from typing import Any
 import sqlalchemy as sa
 from alembic import op
 
+from models.base import FILE_NAME_MAX_LENGTH
 from models.rom import NAME_SORT_KEY_MAX_LENGTH
 from utils.database import (
     ROMS_FACETS_TITLES_FULLTEXT_INDEX,
@@ -74,7 +75,10 @@ MIRRORED_NOW = (
     ("added_at", "created_at"),
     ("missing", "missing_from_fs"),
     ("physical", "is_physical"),
+    ("primary_region", "generated_primary_region"),
+    ("version_name", "fs_name_no_ext"),
 )
+PRERELEASE_TAGS = ("demo", "beta", "proto", "sample", "kiosk", "preview")
 MATCH_IDS = (
     "igdb_id",
     "ss_id",
@@ -123,7 +127,6 @@ FACETS_INDEXES = {
         "name_sort_key",
         "rom_id",
         "group_id",
-        "version_rank",
         *COVER,
         "fs_size_bytes",
         "rating",
@@ -133,7 +136,9 @@ FACETS_INDEXES = {
     ),
     "idx_roms_facets_group": (
         "group_id",
-        "version_rank",
+        "prerelease",
+        "primary_region",
+        "version_name",
         "rom_id",
         *COVER,
         "rating",
@@ -145,10 +150,9 @@ FACETS_INDEXES = {
         "name_sort_key",
         "rom_id",
         "group_id",
-        "version_rank",
         *COVER[1:],
     ),
-    "idx_roms_facets_rom": ("rom_id", "group_id", "version_rank", *COVER),
+    "idx_roms_facets_rom": ("rom_id", "group_id", *COVER),
 }
 ROM_USER_INDEXES = {
     "ix_rom_user_user_rom_played": (
@@ -165,15 +169,20 @@ OLD_PLATFORM_INDEX = "idx_roms_facets_platform_id"
 OLD_ROM_USER_INDEX = "ix_rom_user_user_rom"
 
 
-def _name_sort_key_type(conn: sa.Connection) -> sa.String:
+GROUP_TRIGGERS = {
+    "insert": ("NEW.group_id", "NEW.rom_id"),
+    "update": ("NEW.group_id", "NEW.rom_id"),
+    "delete": ("NULL", "OLD.rom_id"),
+}
+
+
+def _same_text_type(conn: sa.Connection, name: str, length: int) -> sa.String:
     stored = next(
         column["type"]
         for column in sa.inspect(conn).get_columns("roms")
-        if column["name"] == "name_sort_key"
+        if column["name"] == name
     )
-    return sa.String(
-        length=NAME_SORT_KEY_MAX_LENGTH, collation=getattr(stored, "collation", None)
-    )
+    return sa.String(length=length, collation=getattr(stored, "collation", None))
 
 
 def _new_columns(conn: sa.Connection) -> list[sa.Column[Any]]:
@@ -182,14 +191,26 @@ def _new_columns(conn: sa.Connection) -> list[sa.Column[Any]]:
 
     return [
         sa.Column("group_id", sa.Integer(), nullable=True),
+        flag("prerelease"),
         sa.Column(
-            "version_rank", sa.SmallInteger(), nullable=False, server_default="1"
+            "primary_region",
+            _same_text_type(conn, "generated_primary_region", 50),
+            nullable=True,
+        ),
+        sa.Column(
+            "version_name",
+            _same_text_type(conn, "fs_name_no_ext", FILE_NAME_MAX_LENGTH),
+            nullable=True,
         ),
         flag("matched"),
         flag("missing"),
         flag("physical"),
         flag("verified"),
-        sa.Column("name_sort_key", _name_sort_key_type(conn), nullable=True),
+        sa.Column(
+            "name_sort_key",
+            _same_text_type(conn, "name_sort_key", NAME_SORT_KEY_MAX_LENGTH),
+            nullable=True,
+        ),
         sa.Column("titles", ExactText(), nullable=True),
         sa.Column("fs_size_bytes", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("rating", sa.Double(), nullable=True),
@@ -223,9 +244,17 @@ def _verified(pg: bool, row: str) -> str:
     return " OR ".join(is_true(column, key) for column, key in VERIFIED_KEYS)
 
 
+def _prerelease(pg: bool, row: str) -> str:
+    return (
+        f"LOWER({row}.fs_name_no_ext) {'~' if pg else 'REGEXP'} "
+        f"'[(]({'|'.join(PRERELEASE_TAGS)})'"
+    )
+
+
 def _gallery_values(pg: bool, row: str) -> dict[str, str]:
     return {
         **{target: f"{row}.{source}" for target, source in MIRRORED_NOW},
+        "prerelease": f"COALESCE({_prerelease(pg, row)}, FALSE)",
         "titles": _titles(pg, row),
         "matched": f"({_matched(row)})",
         "verified": f"({_verified(pg, row)})",
@@ -302,6 +331,53 @@ END $$
         "FOR EACH ROW PRECEDES roms_search_after_update\n"
         f"BEGIN\n  IF NOT ({unchanged}) THEN\n    {update};\n  END IF;\nEND"
     )
+
+
+def _create_group_triggers(pg: bool) -> None:
+    def copy(event: str) -> str:
+        group_id, rom_id = GROUP_TRIGGERS[event]
+        return (
+            f"UPDATE {TABLE} SET group_id = {group_id} "  # nosec B608
+            f"WHERE rom_id = {rom_id}"
+        )
+
+    _drop_group_triggers(pg)
+    if pg:
+        op.execute(f"""
+CREATE FUNCTION romm_sync_facets_group() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        {copy("delete")};
+    ELSE
+        {copy("insert")};
+    END IF;
+    RETURN NULL;
+END $$
+""")
+        op.execute(
+            "CREATE TRIGGER rom_sibling_groups_sync_facets "
+            "AFTER INSERT OR UPDATE OR DELETE ON rom_sibling_groups "
+            "FOR EACH ROW EXECUTE FUNCTION romm_sync_facets_group()"
+        )
+        return
+    for event in GROUP_TRIGGERS:
+        op.execute(
+            f"CREATE TRIGGER rom_sibling_groups_after_{event} "
+            f"AFTER {event.upper()} ON rom_sibling_groups FOR EACH ROW\n{copy(event)}"
+        )
+
+
+def _drop_group_triggers(pg: bool) -> None:
+    if pg:
+        op.execute(
+            "DROP TRIGGER IF EXISTS rom_sibling_groups_sync_facets "
+            "ON rom_sibling_groups"
+        )
+        op.execute("DROP FUNCTION IF EXISTS romm_sync_facets_group()")
+        return
+    for event in GROUP_TRIGGERS:
+        op.execute(f"DROP TRIGGER IF EXISTS rom_sibling_groups_after_{event}")
 
 
 def _drop_mysql_triggers() -> None:
@@ -389,6 +465,7 @@ def upgrade() -> None:
     for column in _new_columns(conn):
         op.add_column(TABLE, column, if_not_exists=True)
     _create_triggers(pg)
+    _create_group_triggers(pg)
     _fill(pg)
 
     if pg:
@@ -413,6 +490,7 @@ def downgrade() -> None:
     conn = op.get_bind()
     pg = is_postgresql(conn)
 
+    _drop_group_triggers(pg)
     _restore_triggers(pg)
     op.create_index(
         OLD_ROM_USER_INDEX, "rom_user", ["user_id", "rom_id"], if_not_exists=True

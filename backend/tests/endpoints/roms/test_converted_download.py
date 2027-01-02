@@ -34,9 +34,7 @@ def conversion(tmp_path: Path, mocker):
     converto = ConvertoConfig(download_conversion_enabled=True)
     mocker.patch(
         "islands.conversion.cache.cm.get_config",
-        return_value=Config(
-            STRUCTURE_TEMPLATES={}, CONVERTO=converto, SCAN_REGION_PRIORITY=[]
-        ),
+        return_value=Config(STRUCTURE_TEMPLATES={}, CONVERTO=converto),
     )
     mocker.patch(
         "islands.conversion.cache.rom_converto_service.is_enabled",
