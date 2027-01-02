@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from models.platform import Platform
-from models.rom import Game, Rom, RomFacets, RomIdentityKey, RomSiblingGroup
+from models.rom import Game, GameRom, Rom, RomIdentityKey, RomSiblingGroup
 from utils.database import is_postgresql
 from utils.sibling_groups import sibling_groups
 
@@ -90,10 +90,10 @@ def group_members(session: Session, rom_ids: Collection[int]) -> set[int]:
                 )
             ).all()
         )
-        game_ids = select(RomFacets.game_id).where(RomFacets.rom_id.in_(chunk))
+        game_ids = select(GameRom.game_id).where(GameRom.rom_id.in_(chunk))
         members.update(
             session.scalars(
-                select(RomFacets.rom_id).where(RomFacets.game_id.in_(game_ids))
+                select(GameRom.rom_id).where(GameRom.game_id.in_(game_ids))
             ).all()
         )
     return members
@@ -209,7 +209,9 @@ def _place_in_games(
     session: Session, groups: dict[int, int], *, scope: Collection[int] | None
 ) -> None:
     """Give each group one game and each other ROM its own, moving as few as possible."""
-    stored_query = select(RomFacets.rom_id, RomFacets.platform_id, RomFacets.game_id)
+    stored_query = select(GameRom.rom_id, Rom.platform_id, GameRom.game_id).join(
+        Rom, Rom.id == GameRom.rom_id
+    )
     if scope is None:
         rows = list(session.execute(stored_query).all())
     else:
@@ -217,7 +219,7 @@ def _place_in_games(
             row
             for chunk in batched(scope, _CHUNK_SIZE, strict=False)
             for row in session.execute(
-                stored_query.where(RomFacets.rom_id.in_(chunk))
+                stored_query.where(GameRom.rom_id.in_(chunk))
             ).all()
         ]
     platform_of = {rom_id: platform_id for rom_id, platform_id, _ in rows}
@@ -234,8 +236,8 @@ def _place_in_games(
         moving = [rom_id for rom_id in rom_ids if game_of[rom_id] != game_id]
         for chunk in batched(moving, _CHUNK_SIZE, strict=False):
             session.execute(
-                update(RomFacets)
-                .where(RomFacets.rom_id.in_(chunk))
+                update(GameRom)
+                .where(GameRom.rom_id.in_(chunk))
                 .values(game_id=game_id)
                 .execution_options(synchronize_session=False)
             )

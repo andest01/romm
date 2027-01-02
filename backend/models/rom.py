@@ -863,8 +863,8 @@ class RomMetadata(BaseModel):
 class Game(BaseModel):
     """What a ROM is a copy of, on one platform. Every ROM has exactly one.
 
-    Triggers create, name and remove games as `roms_facets` changes. Only the
-    grouping code moves a ROM to another game.
+    Triggers create, name and remove games. Only the grouping code moves a ROM
+    to another game, by changing its `GameRom` row.
     """
 
     __tablename__ = "games"
@@ -879,6 +879,26 @@ class Game(BaseModel):
         ForeignKey("platforms.id", ondelete="CASCADE")
     )
     name_sort_key: Mapped[str] = mapped_column(String(length=NAME_SORT_KEY_MAX_LENGTH))
+
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+
+class GameRom(BaseModel):
+    """Which game a ROM is a version of. Triggers copy it to `RomFacets.game_id`."""
+
+    __tablename__ = "game_roms"
+
+    __table_args__ = (Index("idx_game_roms_game_id", "game_id", "rom_id", unique=True),)
+
+    rom_id: Mapped[int] = mapped_column(
+        ForeignKey("roms.id", ondelete="CASCADE"), primary_key=True
+    )
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id"))
 
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()
@@ -1029,7 +1049,7 @@ class RomFacets(BaseModel):
 
     group_id: Mapped[int | None] = mapped_column(Integer(), default=None)
     game_id: Mapped[int] = mapped_column(
-        ForeignKey("games.id", name="fk_roms_facets_game_id")
+        Integer(), server_default=FetchedValue(), nullable=False
     )
     prerelease: Mapped[bool] = mapped_column(server_default=false())
     primary_region: Mapped[str | None] = mapped_column(String(length=50), default=None)

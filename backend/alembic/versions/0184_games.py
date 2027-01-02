@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 from models.rom import NAME_SORT_KEY_MAX_LENGTH
-from utils.database import is_postgresql
+from utils.database import ROMS_FACETS_TITLES_TRGM_INDEX, is_postgresql
 
 revision = "0184_games"
 down_revision = "0183_widen_roms_facets"
@@ -19,7 +19,8 @@ depends_on = None
 
 FACETS = "roms_facets"
 GAMES = "games"
-GAME_KEY = "fk_roms_facets_game_id"
+GAME_ROMS = "game_roms"
+GAME_ROMS_INDEX = "idx_game_roms_game_id"
 GAMES_INDEXES = {
     "idx_games_name": ("name_sort_key", "id", "platform_id"),
     "idx_games_platform_name": ("platform_id", "name_sort_key", "id"),
@@ -56,12 +57,23 @@ PROVIDERS = (
     "pouet_id",
     "csdb_id",
 )
-WATCHED = ("game_id", "platform_id", "name_sort_key", *PROVIDERS)
+WATCHED = ("platform_id", "name_sort_key", *PROVIDERS)
 MYSQL_TRIGGERS = (
     "games_before_facets_insert",
     "games_after_facets_update",
-    "games_after_facets_delete",
+    "games_after_game_roms_update",
+    "games_after_game_roms_delete",
     "games_before_roms_delete",
+)
+POSTGRESQL_TRIGGERS = {
+    "roms_facets_give_game": FACETS,
+    "roms_facets_name_game": FACETS,
+    "game_roms_sync_games": GAME_ROMS,
+}
+POSTGRESQL_FUNCTIONS = (
+    "romm_give_rom_a_game",
+    "romm_name_game",
+    "romm_sync_game_roms",
 )
 
 
@@ -75,8 +87,8 @@ def _naming_order(row: str) -> str:
 
 def _name_game(pg: bool, game_id: str) -> str:
     source = (
-        f"FROM {FACETS} f WHERE f.game_id = {game_id} "
-        f"ORDER BY {_naming_order('f')} LIMIT 1"
+        f"FROM {GAME_ROMS} m JOIN {FACETS} f ON f.rom_id = m.rom_id "
+        f"WHERE m.game_id = {game_id} ORDER BY {_naming_order('f')} LIMIT 1"
     )
     if pg:
         return (
@@ -84,7 +96,7 @@ def _name_game(pg: bool, game_id: str) -> str:
             f"UPDATE {GAMES} SET (platform_id, name_sort_key, updated_at) = "
             "(SELECT f.platform_id, COALESCE(f.name_sort_key, ''), CURRENT_TIMESTAMP "
             f"{source}) WHERE id = {game_id} "
-            f"AND EXISTS (SELECT 1 FROM {FACETS} f WHERE f.game_id = {game_id});"
+            f"AND EXISTS (SELECT 1 FROM {GAME_ROMS} m WHERE m.game_id = {game_id});"
         )
     # MariaDB adds a trigger's UPDATE, SELECT ... INTO or INSERT ... SELECT to the row
     # count that SQLAlchemy checks, but not its SET or INSERT ... VALUES.
@@ -108,43 +120,58 @@ def _drop_if_empty(pg: bool, game_id: str) -> str:
     lock = f"PERFORM 1 FROM {GAMES} WHERE id = {game_id} FOR UPDATE;\n" if pg else ""
     return (
         f"{lock}DELETE FROM {GAMES} WHERE id = {game_id} AND NOT EXISTS "  # nosec B608
-        f"(SELECT 1 FROM {FACETS} f WHERE f.game_id = {game_id});"
+        f"(SELECT 1 FROM {GAME_ROMS} m WHERE m.game_id = {game_id});"
     )
 
 
 def _create_triggers(pg: bool) -> None:
     same = "IS NOT DISTINCT FROM" if pg else "<=>"
     unchanged = " AND ".join(f"NEW.{column} {same} OLD.{column}" for column in WATCHED)
+    find_game = (
+        f"(SELECT m.game_id FROM {GAME_ROMS} m "  # nosec B608
+        "WHERE m.rom_id = NEW.rom_id)"
+    )
     new_game = (
         f"INSERT INTO {GAMES} (platform_id, name_sort_key) "  # nosec B608
         "VALUES (NEW.platform_id, COALESCE(NEW.name_sort_key, ''))"
     )
-    on_update = (
-        f"IF NOT ({unchanged}) THEN\n"
-        f"{_name_game(pg, 'NEW.game_id')}\n"
-        "IF NEW.game_id <> OLD.game_id THEN\n"
-        f"{_name_game(pg, 'OLD.game_id')}\n"
-        f"{_drop_if_empty(pg, 'OLD.game_id')}\n"
-        "END IF;\nEND IF;"
+    join_game = (
+        f"INSERT INTO {GAME_ROMS} (rom_id, game_id) "  # nosec B608
+        "VALUES (NEW.rom_id, NEW.game_id)"
     )
-    on_delete = f"{_name_game(pg, 'OLD.game_id')}\n{_drop_if_empty(pg, 'OLD.game_id')}"
+    rename = f"IF NOT ({unchanged}) THEN\n{_name_game(pg, 'NEW.game_id')}\nEND IF;"
+    leave = f"{_name_game(pg, 'OLD.game_id')}\n{_drop_if_empty(pg, 'OLD.game_id')}"
+    move = (
+        "IF NEW.game_id <> OLD.game_id THEN\n"  # nosec B608
+        f"UPDATE {FACETS} SET game_id = NEW.game_id WHERE rom_id = NEW.rom_id;\n"
+        f"{_name_game(pg, 'NEW.game_id')}\n{leave}\nEND IF;"
+    )
     _drop_triggers(pg)
     if pg:
         op.execute(sa.text(f"""
 CREATE FUNCTION romm_give_rom_a_game() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    NEW.game_id = {find_game};
     IF NEW.game_id IS NULL THEN
         {new_game} RETURNING id INTO NEW.game_id;
+        {join_game};
     END IF;
     RETURN NEW;
 END $$
 """))
         op.execute(sa.text(f"""
-CREATE FUNCTION romm_sync_games() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION romm_name_game() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    {rename}
+    RETURN NULL;
+END $$
+"""))
+        op.execute(sa.text(f"""
+CREATE FUNCTION romm_sync_game_roms() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        {on_delete}
-    ELS{on_update}
+        {leave}
+    ELS{move}
     RETURN NULL;
 END $$
 """))
@@ -153,48 +180,47 @@ END $$
             "FOR EACH ROW EXECUTE FUNCTION romm_give_rom_a_game()"
         )
         op.execute(
-            f"CREATE TRIGGER roms_facets_sync_games AFTER UPDATE OR DELETE ON {FACETS} "
-            "FOR EACH ROW EXECUTE FUNCTION romm_sync_games()"
+            f"CREATE TRIGGER roms_facets_name_game AFTER UPDATE ON {FACETS} "
+            "FOR EACH ROW EXECUTE FUNCTION romm_name_game()"
+        )
+        op.execute(
+            f"CREATE TRIGGER game_roms_sync_games AFTER UPDATE OR DELETE ON {GAME_ROMS}"
+            " FOR EACH ROW EXECUTE FUNCTION romm_sync_game_roms()"
         )
         return
 
-    # The update trigger on `roms` is an upsert, so this also runs for ROMs that
-    # already have a game.
     op.execute(
-        f"CREATE TRIGGER games_before_facets_insert BEFORE INSERT ON {FACETS} "  # nosec B608
-        "FOR EACH ROW\nBEGIN\n"
-        "IF COALESCE(NEW.game_id, 0) = 0 THEN\n"
-        f"SET NEW.game_id = (SELECT f.game_id FROM {FACETS} f "
-        "WHERE f.rom_id = NEW.rom_id);\n"
-        "END IF;\n"
-        "IF COALESCE(NEW.game_id, 0) = 0 THEN\n"
-        f"{new_game};\nSET NEW.game_id = LAST_INSERT_ID();\n"
+        f"CREATE TRIGGER games_before_facets_insert BEFORE INSERT ON {FACETS} "
+        f"FOR EACH ROW\nBEGIN\nSET NEW.game_id = COALESCE({find_game}, 0);\n"
+        "IF NEW.game_id = 0 THEN\n"
+        f"{new_game};\nSET NEW.game_id = LAST_INSERT_ID();\n{join_game};\n"
         "END IF;\nEND"
     )
-    op.execute(
-        f"CREATE TRIGGER games_after_facets_update AFTER UPDATE ON {FACETS} "
-        f"FOR EACH ROW\nBEGIN\n{on_update}\nEND"
-    )
-    op.execute(
-        f"CREATE TRIGGER games_after_facets_delete AFTER DELETE ON {FACETS} "
-        f"FOR EACH ROW\nBEGIN\n{on_delete}\nEND"
-    )
+    for name, event, table, body in (
+        ("games_after_facets_update", "UPDATE", FACETS, rename),
+        ("games_after_game_roms_update", "UPDATE", GAME_ROMS, move),
+        ("games_after_game_roms_delete", "DELETE", GAME_ROMS, leave),
+    ):
+        op.execute(
+            f"CREATE TRIGGER {name} AFTER {event} ON {table} "
+            f"FOR EACH ROW\nBEGIN\n{body}\nEND"
+        )
     # A cascade doesn't fire triggers on MariaDB and MySQL.
     op.execute(
         "CREATE TRIGGER games_before_roms_delete BEFORE DELETE ON roms "  # nosec B608
-        f"FOR EACH ROW DELETE FROM {FACETS} WHERE rom_id = OLD.id"
+        f"FOR EACH ROW DELETE FROM {GAME_ROMS} WHERE rom_id = OLD.id"
     )
 
 
 def _drop_triggers(pg: bool) -> None:
-    if pg:
-        for name in ("roms_facets_give_game", "roms_facets_sync_games"):
-            op.execute(f"DROP TRIGGER IF EXISTS {name} ON {FACETS}")
-        for name in ("romm_give_rom_a_game", "romm_sync_games"):
-            op.execute(f"DROP FUNCTION IF EXISTS {name}()")
+    if not pg:
+        for name in MYSQL_TRIGGERS:
+            op.execute(f"DROP TRIGGER IF EXISTS {name}")
         return
-    for name in MYSQL_TRIGGERS:
-        op.execute(f"DROP TRIGGER IF EXISTS {name}")
+    for name, table in POSTGRESQL_TRIGGERS.items():
+        op.execute(f"DROP TRIGGER IF EXISTS {name} ON {table}")
+    for name in POSTGRESQL_FUNCTIONS:
+        op.execute(f"DROP FUNCTION IF EXISTS {name}()")
 
 
 def _fill(pg: bool) -> None:
@@ -208,9 +234,22 @@ def _fill(pg: bool) -> None:
         f") n WHERE n.place = 1 AND n.id NOT IN (SELECT id FROM {GAMES}) ORDER BY n.id"
     )
     op.execute(
-        f"UPDATE {FACETS} SET game_id = COALESCE(group_id, rom_id) "  # nosec B608
-        "WHERE game_id IS NULL"
+        f"INSERT INTO {GAME_ROMS} (rom_id, game_id) "  # nosec B608
+        f"SELECT f.rom_id, COALESCE(f.group_id, f.rom_id) FROM {FACETS} f "
+        f"WHERE f.rom_id NOT IN (SELECT rom_id FROM {GAME_ROMS}) ORDER BY f.rom_id"
     )
+    if pg:
+        # Updating every row under this index takes longer than building it again.
+        op.execute(f"DROP INDEX IF EXISTS {ROMS_FACETS_TITLES_TRGM_INDEX}")
+    op.execute(
+        f"UPDATE {FACETS} SET game_id = (SELECT m.game_id FROM {GAME_ROMS} m "  # nosec B608
+        f"WHERE m.rom_id = {FACETS}.rom_id) WHERE COALESCE(game_id, 0) = 0"
+    )
+    if pg:
+        op.execute(
+            f"CREATE INDEX {ROMS_FACETS_TITLES_TRGM_INDEX} ON {FACETS} "
+            "USING gin (titles gin_trgm_ops) WITH (fastupdate = off)"
+        )
     if pg:
         op.execute(
             f"SELECT setval(pg_get_serial_sequence('{GAMES}', 'id'), "  # nosec B608
@@ -258,6 +297,37 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         if_not_exists=True,
     )
+    op.create_table(
+        GAME_ROMS,
+        sa.Column(
+            "rom_id",
+            sa.Integer(),
+            sa.ForeignKey("roms.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("game_id", sa.Integer(), sa.ForeignKey("games.id"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.TIMESTAMP(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.TIMESTAMP(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.PrimaryKeyConstraint("rom_id"),
+        if_not_exists=True,
+    )
+    op.create_index(
+        GAME_ROMS_INDEX,
+        GAME_ROMS,
+        ["game_id", "rom_id"],
+        unique=True,
+        if_not_exists=True,
+    )
     op.add_column(FACETS, sa.Column("game_id", sa.Integer()), if_not_exists=True)
     _fill(pg)
     # MariaDB refuses a bulk insert that leaves out a column with no default, before
@@ -274,16 +344,14 @@ def upgrade() -> None:
     op.create_index(
         FACETS_INDEX, FACETS, list(FACETS_INDEX_COLUMNS), if_not_exists=True
     )
-    if GAME_KEY not in {k["name"] for k in sa.inspect(conn).get_foreign_keys(FACETS)}:
-        op.create_foreign_key(GAME_KEY, FACETS, GAMES, ["game_id"], ["id"])
     _create_triggers(pg)
 
 
 def downgrade() -> None:
     conn = op.get_bind()
-    _drop_triggers(is_postgresql(conn))
-    if GAME_KEY in {k["name"] for k in sa.inspect(conn).get_foreign_keys(FACETS)}:
-        op.drop_constraint(GAME_KEY, FACETS, type_="foreignkey")
+    if sa.inspect(conn).has_table(GAME_ROMS):
+        _drop_triggers(is_postgresql(conn))
     op.drop_index(FACETS_INDEX, table_name=FACETS, if_exists=True)
     op.drop_column(FACETS, "game_id", if_exists=True)
+    op.drop_table(GAME_ROMS, if_exists=True)
     op.drop_table(GAMES, if_exists=True)

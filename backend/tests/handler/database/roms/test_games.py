@@ -11,7 +11,7 @@ from tests.factories import make_platform, make_rom
 from handler.database import db_platform_handler, db_rom_handler
 from handler.database.base_handler import sync_session
 from models.platform import Platform
-from models.rom import Game, Rom, RomFacets, RomIdentityKey
+from models.rom import Game, GameRom, Rom, RomFacets, RomIdentityKey
 from utils.sibling_groups import sibling_groups
 
 
@@ -26,6 +26,12 @@ def _games() -> dict[int, int]:
         }
         assert set(session.scalars(select(Game.id)).all()) == set(game_of.values())
         assert set(session.scalars(select(Rom.id)).all()) == set(game_of)
+        assert game_of == {
+            rom_id: game_id
+            for rom_id, game_id in session.execute(
+                select(GameRom.rom_id, GameRom.game_id)
+            ).all()
+        }
     return game_of
 
 
@@ -261,3 +267,27 @@ def test_a_cascade_from_roms_removes_games(platform: Platform):
         session.execute(delete(Rom).where(Rom.platform_id == platform.id))
 
     assert _games() == {}
+
+
+def test_refilling_the_facets_keeps_every_game(platform: Platform):
+    make_rom(platform, "A", igdb_id=10)
+    make_rom(platform, "B", igdb_id=10)
+    make_rom(platform, "C")
+    before = _games()
+
+    with sync_session.begin() as session:
+        columns = ", ".join(
+            column.name
+            for column in RomFacets.__table__.columns
+            if column.name != "game_id"
+        )
+        session.execute(
+            text(f"CREATE TEMPORARY TABLE kept AS SELECT {columns} FROM roms_facets")
+        )
+        session.execute(text("DELETE FROM roms_facets"))
+        session.execute(
+            text(f"INSERT INTO roms_facets ({columns}) SELECT {columns} FROM kept")
+        )
+        session.execute(text("DROP TABLE kept"))
+
+    assert _games() == before
