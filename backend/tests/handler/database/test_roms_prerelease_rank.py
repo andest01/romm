@@ -9,7 +9,7 @@ from tests.factories import make_rom
 from tests.sql_dialects import MARIADB_DIALECT, POSTGRESQL_DIALECT, compile_sql
 
 from handler.database.base_handler import sync_session
-from handler.database.roms_handler import _PRERELEASE_PATTERN, _prerelease_rank
+from handler.database.roms.version_rank import PRERELEASE_PATTERN, prerelease_rank
 from models.base import PRERELEASE_FILENAME_TAGS
 from models.platform import Platform
 from models.rom import Rom
@@ -43,20 +43,20 @@ NAMES = [
 
 @pytest.mark.parametrize("name", NAMES)
 def test_the_regex_agrees_with_the_ilike_rule(name: str):
-    matches = bool(re.search(_PRERELEASE_PATTERN, name, re.IGNORECASE))
+    matches = bool(re.search(PRERELEASE_PATTERN, name, re.IGNORECASE))
 
     assert matches == _ilike_rule(name)
 
 
 def test_mariadb_matches_one_regex_per_row():
-    sql = compile_sql(select(_prerelease_rank()), MARIADB_DIALECT).lower()
+    sql = compile_sql(select(prerelease_rank()), MARIADB_DIALECT).lower()
 
     assert sql.count("regexp") == 1
     assert "like" not in sql
 
 
 def test_postgresql_keeps_one_ilike_per_tag():
-    sql = compile_sql(select(_prerelease_rank()), POSTGRESQL_DIALECT).lower()
+    sql = compile_sql(select(prerelease_rank()), POSTGRESQL_DIALECT).lower()
 
     assert sql.count("ilike") == len(PRERELEASE_FILENAME_TAGS)
     assert "~*" not in sql
@@ -84,6 +84,6 @@ def test_the_rank_on_a_real_row(platform: Platform, stem: str, rank: int):
     rom = make_rom(platform, stem)
 
     with sync_session.begin() as session:
-        result = session.scalar(select(_prerelease_rank()).where(Rom.id == rom.id))
+        result = session.scalar(select(prerelease_rank()).where(Rom.id == rom.id))
 
     assert result == rank

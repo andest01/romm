@@ -694,7 +694,7 @@ def test_group_by_meta_id_ties_names_sharing_a_region_shortcode(
     _add_sibling(platform, "(NL-b)", 5678, ["Holland"])
 
     with patch(
-        "handler.database.roms_handler.cm.get_config",
+        "handler.database.roms.version_rank.cm.get_config",
         return_value=SimpleNamespace(SCAN_REGION_PRIORITY=["nl"]),
     ):
         assert _grouped_names(platform) == ["Sonic (NL-a)"]

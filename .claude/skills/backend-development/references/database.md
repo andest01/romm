@@ -35,6 +35,16 @@ The gallery search never scans `roms`, whose rows carry every provider's metadat
 
 Titles and search words are folded in Python by `utils/title_folding.py` (accents, case, width, kana, ß and the like, with punctuation turned into spaces) before they are stored or compared, so MariaDB and MySQL compare the titles byte for byte. Each stored title opens with a space, so on every engine a search word matches where a word starts with one `LIKE '% word%'`, as FULLTEXT matches. Words in scripts written without spaces, such as Japanese, match anywhere. On MariaDB and MySQL, the join from the matches back to `roms` reads a narrow covering index instead of each match's wide row.
 
+## Gallery values
+
+`roms_facets` also holds what the gallery filters, sorts, groups and searches by. Its triggers copy those values from `roms` and work out `matched` and `verified`, and they skip an update that changes none of them.
+
+The app keeps `group_id` and `version_rank` itself, because the order follows `scan.priority.region`. Rank 1 is the version the gallery shows, and a ROM with no other version has no group and rank 1.
+
+`handler/database/roms/version_rank.py` is the only code that writes them. Its session listeners notice a commit that changes a filename or region, and `sibling_groups.regroup` queues the ROMs it visits. Their games are ranked again just after the commit, in a transaction of their own, so an error there is logged and the save is kept. Code that changes a match id or deletes a ROM must still call `regroup`. Raw SQL skips the listeners.
+
+The `recompute_version_ranks` task checks every group and rank and writes only the wrong ones. It runs at every start and when the priority changes in settings. In tests, a fixture fails any test that leaves a rank wrong; mark one that does it on purpose with `leaves_wrong_ranks`.
+
 ## Core relationships
 
 - A **platform** owns its **roms** and its **firmware**.

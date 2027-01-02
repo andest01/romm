@@ -55,7 +55,6 @@ from sqlalchemy.sql.elements import ColumnElement, KeyedColumnElement
 from sqlalchemy.sql.selectable import Select
 
 from adapters.services.sigil import SIGIL_FILE_COLUMNS
-from config.config_manager import config_manager as cm
 from decorators.database import INJECTED_SESSION, begin_session
 from exceptions.database_exceptions import RomFileOwnerChangedError
 from handler.auth.rom_visibility import UNRESTRICTED, RomVisibilityFilter
@@ -77,7 +76,7 @@ from islands.snapshots.queries import (
 )
 from logger.logger import log
 from models.assets import Save, Screenshot, State
-from models.base import PRERELEASE_FILENAME_TAGS, compute_file_name_parts
+from models.base import compute_file_name_parts
 from models.collection import Collection, CollectionRom, SmartCollection
 from models.platform import Platform
 from models.play_session import PlaySession
@@ -164,6 +163,12 @@ from .roms.gallery_buckets import (
     splits_by_local_year,
 )
 from .roms.sibling_groups import sibling_group_key
+from .roms.version_rank import (
+    prerelease_rank,
+    region_rank,
+    repair_wrong_ranks,
+    representative_order,
+)
 
 type RomSelect = Select[Rom]
 
@@ -656,73 +661,6 @@ def _store_versioned_cache(redis_key: str, version: str, result: Any) -> None:
                 pipe.execute()
         except WatchError:
             pass
-
-
-def _representative_order(
-    *,
-    is_main_sibling: ColumnElement[Any] | QueryableAttribute[Any] | None,
-    prerelease_rank: ColumnElement[Any],
-    region_rank: ColumnElement[Any],
-    fs_name_no_ext: ColumnElement[Any] | QueryableAttribute[Any],
-    rom_id: ColumnElement[Any] | QueryableAttribute[Any],
-) -> list[ColumnElement[Any]]:
-    """Order a group's versions by the user's pick, then a full release, then the
-    configured region priority, then the filename, then the id.
-    """
-    order: list[ColumnElement[Any]] = [
-        prerelease_rank.asc(),
-        region_rank.asc(),
-        fs_name_no_ext.asc(),
-        # Versions often share a filename stem, and an open tie lets the
-        # representative change from one query to the next.
-        rom_id.asc(),
-    ]
-    if is_main_sibling is not None:
-        # NULL (no rom_user row) sorts with false, after the picked version.
-        order.insert(0, func.coalesce(cast(is_main_sibling, Integer), 0).desc())
-    return order
-
-
-def _region_rank() -> ColumnElement[Any]:
-    """Rank a rom by where its region sits in the configured region priority.
-
-    Reads the generated scalar rather than the `regions` JSON so the dedup
-    window stays inside idx_roms_sibling_cover. Roms whose region is not in the
-    list rank last, so a Japan-only release still wins a group of one.
-    """
-    # Imported here because handler.filesystem and handler.metadata import each
-    # other, and reaching filesystem first from this module trips the cycle.
-    from handler.filesystem.base_handler import region_ranks_for_priority
-
-    ranks = region_ranks_for_priority(cm.get_config().SCAN_REGION_PRIORITY)
-    if not ranks:
-        return literal(0)
-
-    return case(
-        ranks,
-        value=Rom.generated_primary_region,
-        else_=max(ranks.values()) + 1,
-    )
-
-
-# "(" then any tag, so "(Demo)", "(Beta 2)" and "(Prototype)" match and a title that
-# merely contains "demo" does not.
-_PRERELEASE_PATTERN = (
-    rf"\(({'|'.join(re.escape(tag) for tag in PRERELEASE_FILENAME_TAGS)})"
-)
-
-
-def _prerelease_rank() -> ColumnElement[Any]:
-    """Rank pre-release dumps after full releases within a sibling group."""
-    # The filename: `tags` keeps the dumper's casing and the covering index lacks it.
-    # One regex beats a LOWER() per ILIKE on MariaDB; PostgreSQL's ILIKEs are faster.
-    is_prerelease = DialectCase(
-        postgresql=or_(
-            *[Rom.fs_name_no_ext.ilike(f"%({tag}%") for tag in PRERELEASE_FILENAME_TAGS]
-        ),
-        mysql=Rom.fs_name_no_ext.regexp_match(_PRERELEASE_PATTERN, flags="i"),
-    )
-    return case((is_prerelease, 1), else_=0)
 
 
 # The RomUser column types whose MIN/MAX matches ORDER BY semantics on every
@@ -1459,12 +1397,12 @@ class DBRomsHandler(DBBaseHandler):
                     partition_by=group_key,
                     order_by=[
                         hidden_last,
-                        *_representative_order(
+                        *representative_order(
                             is_main_sibling=(
                                 RomUser.is_main_sibling if user_id is not None else None
                             ),
-                            prerelease_rank=_prerelease_rank(),
-                            region_rank=_region_rank(),
+                            prerelease_rank=prerelease_rank(),
+                            region_rank=region_rank(),
                             fs_name_no_ext=Rom.fs_name_no_ext,
                             rom_id=Rom.id,
                         ),
@@ -2274,7 +2212,7 @@ class DBRomsHandler(DBBaseHandler):
             grouped_only: number only the ROMs that belong to a sibling group.
         """
         # Create a subquery that identifies the primary ROM in each group,
-        # preferring one visible to this user, then `_representative_order`.
+        # preferring one visible to this user, then `representative_order`.
         # Materialize only the columns the dedup window needs (not all of
         # Rom, whose JSON metadata blobs make the derived table huge), and
         # drop the carried-over ORDER BY the window doesn't use.
@@ -2288,8 +2226,8 @@ class DBRomsHandler(DBBaseHandler):
             .with_only_columns(
                 Rom.id,
                 Rom.fs_name_no_ext,
-                _prerelease_rank().label("prerelease_rank"),
-                _region_rank().label("region_rank"),
+                prerelease_rank().label("prerelease_rank"),
+                region_rank().label("region_rank"),
                 sibling_group_key().label("group_key"),
                 *carry,
             )
@@ -2303,7 +2241,7 @@ class DBRomsHandler(DBBaseHandler):
 
         # Only id, the row number and the group sort key flow downstream;
         # wider columns here spill the window's temp-table sort to disk.
-        window_order = _representative_order(
+        window_order = representative_order(
             is_main_sibling=RomUser.is_main_sibling if user_id else None,
             prerelease_rank=base_subquery.c.prerelease_rank,
             region_rank=base_subquery.c.region_rank,
@@ -4613,17 +4551,21 @@ class DBRomsHandler(DBBaseHandler):
         """
         session.execute(Analyze(RomIdentityKey.__tablename__))
 
+    def rebuild_sibling_groups(self, platform_ids: Iterable[int] | None = None) -> int:
+        """Recompute the sibling groups on `platform_ids`, or on every platform when None.
+
+        Returns:
+            How many ROMs had the wrong group or version rank.
+        """
+        scope = None if platform_ids is None else set(platform_ids)
+        self._rebuild_groups(scope)
+        return repair_wrong_ranks(scope)
+
     @begin_session
-    def rebuild_sibling_groups(
-        self,
-        platform_ids: Iterable[int] | None = None,
-        *,
-        session: Session = INJECTED_SESSION,
+    def _rebuild_groups(
+        self, platform_ids: set[int] | None, session: Session = INJECTED_SESSION
     ) -> None:
-        """Recompute the sibling groups on `platform_ids`, or on every platform when None."""
-        sibling_groups.rebuild(
-            session, None if platform_ids is None else set(platform_ids)
-        )
+        sibling_groups.rebuild(session, platform_ids)
 
     @begin_session
     def regroup_siblings(

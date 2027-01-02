@@ -317,6 +317,27 @@ def test_update_scan_settings_payload_shape(client, access_token: str):
     )
 
 
+@pytest.mark.parametrize("changed", [True, False])
+def test_a_new_region_priority_reranks_the_versions(
+    client, access_token: str, mocker, changed: bool
+):
+    enqueue = mocker.patch("endpoints.configs.enqueue_task")
+    current = cm.get_config().SCAN_REGION_PRIORITY
+    with patch.object(cm, "update_scan_settings"):
+        response = client.put(
+            "/api/config/scan",
+            headers={"Authorization": f"Bearer {access_token}"},
+            json=_scan_payload(
+                region_priority=list(reversed(current)) if changed else current
+            ),
+        )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert enqueue.call_args_list == (
+        [mocker.call("recompute_version_ranks")] if changed else []
+    )
+
+
 def test_update_scan_settings_requires_auth(client):
     response = client.put("/api/config/scan", json=_scan_payload())
     assert response.status_code == status.HTTP_401_UNAUTHORIZED

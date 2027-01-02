@@ -7,13 +7,15 @@ tests write through the normal handlers and assert the mirror follows.
 
 import gc
 
-from sqlalchemy import String, select
+import pytest
+from sqlalchemy import String, select, text, update
 from sqlalchemy.engine import CursorResult, ExecutionContext
+from sqlalchemy.orm import undefer
 from tests.factories import make_rom
 
 from handler.auth.rom_visibility import UNRESTRICTED
 from handler.database import db_rom_handler, roms_handler
-from handler.database.base_handler import sync_session
+from handler.database.base_handler import sync_engine, sync_session
 from models.platform import Platform
 from models.rom import (
     METADATA_SOURCE_COLUMNS,
@@ -21,11 +23,55 @@ from models.rom import (
     Rom,
     RomFacets,
 )
+from utils.database import is_postgresql
 
 
 def _facets(rom_id: int) -> RomFacets | None:
     with sync_session.begin() as session:
-        return session.scalar(select(RomFacets).where(RomFacets.rom_id == rom_id))
+        return session.scalar(
+            select(RomFacets)
+            .options(undefer(RomFacets.titles))
+            .where(RomFacets.rom_id == rom_id)
+        )
+
+
+def _mirrored(rom_id: int) -> tuple[RomFacets, Rom]:
+    facets = _facets(rom_id)
+    with sync_session.begin() as session:
+        rom = session.scalar(
+            select(Rom).options(undefer(Rom.search_titles)).where(Rom.id == rom_id)
+        )
+    assert facets is not None and rom is not None
+    return facets, rom
+
+
+def _search(word: str) -> list[int]:
+    with sync_engine.connect() as connection:
+        matches = (
+            "titles LIKE :like"
+            if is_postgresql(connection)
+            else "MATCH (titles) AGAINST (:word IN BOOLEAN MODE)"
+        )
+        params = {"like": f"% {word}%"} if is_postgresql(connection) else {"word": word}
+        return list(
+            connection.scalars(
+                text(f"SELECT rom_id FROM roms_facets WHERE {matches}"),  # nosec B608
+                params,
+            )
+        )
+
+
+def _assert_gallery_values_match(rom_id: int) -> None:
+    facets, rom = _mirrored(rom_id)
+    assert facets.name_sort_key == rom.name_sort_key
+    assert facets.titles == rom.search_titles
+    assert facets.fs_size_bytes == rom.fs_size_bytes
+    assert facets.rating == rom.generated_average_rating
+    assert facets.release_date == rom.generated_first_release_date
+    assert facets.hltb_main_story == rom.generated_hltb_main_story
+    assert facets.added_at == rom.created_at
+    assert facets.missing == rom.missing_from_fs
+    assert facets.physical == rom.is_physical
 
 
 class TestRomFacets:
@@ -126,6 +172,127 @@ class TestRomFacets:
         filters = db_rom_handler.get_rom_filters(UNRESTRICTED)
         assert "Atari" in filters["publishers"]
         assert "Artech Studios" in filters["developers"]
+
+    def test_gallery_values_mirror_an_insert_and_an_update(
+        self, rom: Rom, platform: Platform
+    ):
+        _assert_gallery_values_match(rom.id)
+
+        db_rom_handler.update_rom(
+            rom.id,
+            {
+                "name": "Zephyr Quest",
+                "fs_size_bytes": 5_000_000_000,
+                "missing_from_fs": True,
+                "is_physical": True,
+                "igdb_metadata": {
+                    "total_rating": "81.37",
+                    "first_release_date": 700_000_000,
+                },
+                "hltb_metadata": {"main_story": 36_000},
+            },
+        )
+
+        _assert_gallery_values_match(rom.id)
+        facets, _ = _mirrored(rom.id)
+        assert facets.name_sort_key == "zephyr quest"
+        assert facets.fs_size_bytes == 5_000_000_000
+        assert facets.rating is not None
+        assert facets.release_date is not None
+        assert facets.hltb_main_story is not None
+        assert facets.missing and facets.physical
+
+    def test_titles_stay_searchable_after_a_rename(self, rom: Rom):
+        db_rom_handler.update_rom(rom.id, {"name": "Zephyr Quest"})
+        assert _search("zephyr") == [rom.id]
+
+        db_rom_handler.update_rom(rom.id, {"name": "Marigold Quest"})
+        assert _search("zephyr") == []
+        assert _search("marigold") == [rom.id]
+
+    def test_one_statement_updates_many_roms(self, platform: Platform):
+        roms = [make_rom(platform, f"Game {n}") for n in range(3)]
+
+        with sync_session.begin() as session:
+            session.execute(
+                update(Rom),
+                [
+                    {
+                        "id": rom.id,
+                        "search_titles": f" zephyr quest {rom.id}",
+                        "fs_size_bytes": 500 + rom.id,
+                    }
+                    for rom in roms
+                ],
+            )
+
+        assert sorted(_search("zephyr")) == [rom.id for rom in roms]
+        for rom in roms:
+            facets = _facets(rom.id)
+            assert facets is not None and facets.fs_size_bytes == 500 + rom.id
+
+    @pytest.mark.parametrize("source", sorted(METADATA_SOURCE_COLUMNS))
+    def test_matched_follows_every_provider_id(self, rom: Rom, source: str):
+        column = METADATA_SOURCE_COLUMNS[source]
+        is_text = isinstance(column.type, String)
+        empty = {c.key: None for c in METADATA_SOURCE_COLUMNS.values()}
+
+        for value, matched in (
+            (None, False),
+            ("x1" if is_text else 7, True),
+            ("" if is_text else 0, False),
+        ):
+            db_rom_handler.update_rom(rom.id, {**empty, column.key: value})
+            facets, _ = _mirrored(rom.id)
+            assert facets.matched is matched
+            assert facets.matched == bool(db_rom_handler.get_roms_scalar(matched=True))
+
+    @pytest.mark.parametrize(
+        "column,key",
+        [
+            ("hasheous_metadata", "tosec_match"),
+            ("hasheous_metadata", "mame_arcade_match"),
+            ("hasheous_metadata", "mame_mess_match"),
+            ("hasheous_metadata", "nointro_match"),
+            ("hasheous_metadata", "redump_match"),
+            ("hasheous_metadata", "mame_redump_match"),
+            ("hasheous_metadata", "whdload_match"),
+            ("hasheous_metadata", "ra_match"),
+            ("hasheous_metadata", "fbneo_match"),
+            ("hasheous_metadata", "puredos_match"),
+            ("ra_metadata", "hash_match"),
+        ],
+    )
+    def test_verified_follows_the_verified_filter(
+        self, rom: Rom, column: str, key: str
+    ):
+        for metadata, verified in (
+            ({}, False),
+            ({key: None}, False),
+            ({key: False}, False),
+            ({key: True}, True),
+            (None, False),
+        ):
+            db_rom_handler.update_rom(rom.id, {column: metadata})
+            facets, _ = _mirrored(rom.id)
+            assert facets.verified is verified
+            assert facets.verified == bool(
+                db_rom_handler.get_roms_scalar(verified=True)
+            )
+
+    def test_an_update_that_changes_nothing_mirrored_writes_nothing(self, rom: Rom):
+        with sync_session.begin() as session:
+            session.execute(
+                text("UPDATE roms_facets SET updated_at = '2001-01-01 00:00:00'")
+            )
+
+        db_rom_handler.update_rom(rom.id, {"summary": "A new summary"})
+        facets, _ = _mirrored(rom.id)
+        assert facets.updated_at.year == 2001
+
+        db_rom_handler.update_rom(rom.id, {"fs_size_bytes": 77})
+        facets, _ = _mirrored(rom.id)
+        assert facets.updated_at.year > 2001
 
     def test_steam_only_metadata_mirrors(self, rom: Rom):
         # Steam feeds the same generated columns as every other provider, so a

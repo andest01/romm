@@ -123,6 +123,9 @@ def rom_desc_index_name(column: str) -> str:
 ROMS_SEARCH_TITLES_FULLTEXT_INDEX = "idx_roms_search_titles_fulltext"
 ROMS_SEARCH_TRGM_INDEX = "idx_roms_search_trgm"
 
+ROMS_FACETS_TITLES_FULLTEXT_INDEX = "idx_roms_facets_titles_fulltext"
+ROMS_FACETS_TITLES_TRGM_INDEX = "idx_roms_facets_titles_trgm"
+
 # A narrow copy of what a searched gallery reads off each matched `roms` row,
 # keyed by id, so the join from `roms_search` doesn't read the wide row.
 ROMS_SEARCH_COVER_INDEX = "idx_roms_search_cover"
@@ -145,6 +148,8 @@ AUTOGENERATE_EXEMPT_INDEX_NAMES = (
             ROMS_SEARCH_TITLES_FULLTEXT_INDEX,
             ROMS_SEARCH_TRGM_INDEX,
             ROMS_SEARCH_COVER_INDEX,
+            ROMS_FACETS_TITLES_FULLTEXT_INDEX,
+            ROMS_FACETS_TITLES_TRGM_INDEX,
         }
     )
     | frozenset(name for _, name, _ in POSTGRESQL_FK_INDEXES)

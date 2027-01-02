@@ -256,7 +256,7 @@ def _replay(connection: sa.Connection, filename: str) -> None:
 
 # The latest revision to rebuild the roms_facets triggers. Replaying an earlier
 # one narrows them to its own column list, so a test that does replays this one.
-FACET_TRIGGERS_REVISION = "0175_ifdb_metadata.py"
+FACET_TRIGGERS_REVISION = "0183_widen_roms_facets.py"
 
 # The last revision to define the `rom_identity_keys` triggers.
 IDENTITY_TRIGGERS_REVISION = "0181_demoscene_identity_keys.py"
@@ -416,6 +416,52 @@ def test_the_unused_index_revision_reverses_and_replays():
             migration.upgrade()
 
         assert _schema_of(connection, "roms") == before
+
+
+@pytest.mark.leaves_wrong_ranks
+def test_the_wider_facets_revision_reverses_replays_and_fills(platform: Platform):
+    migration = _load_migration("0183_widen_roms_facets.py")
+    first = make_rom(
+        platform,
+        "Zephyr Quest (USA)",
+        igdb_id=5,
+        fs_size_bytes=123,
+        hasheous_metadata={"nointro_match": True},
+    )
+    second = make_rom(platform, "Zephyr Quest (Japan)", igdb_id=5)
+    alone = make_rom(platform, "Marigold")
+    gallery = sa.text(
+        "SELECT rom_id, group_id, matched, verified, name_sort_key, titles,"
+        " fs_size_bytes, added_at FROM roms_facets ORDER BY rom_id"
+    )
+
+    with sync_engine.begin() as connection:
+        tables = ("roms_facets", "rom_user")
+        before = {table: _schema_of(connection, table) for table in tables}
+        filled = connection.execute(gallery).all()
+        assert [(row.rom_id, row.group_id) for row in filled] == [
+            (first.id, first.id),
+            (second.id, first.id),
+            (alone.id, None),
+        ]
+
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            assert not has_column(connection, "roms_facets", "titles")
+            connection.execute(
+                sa.text("UPDATE roms SET fs_size_bytes = 456 WHERE id = :id"),
+                {"id": first.id},
+            )
+
+            migration.downgrade()
+            migration.upgrade()
+            migration.upgrade()
+
+        assert {t: _schema_of(connection, t) for t in tables} == before
+        refilled = connection.execute(gallery).all()
+        assert refilled[0].fs_size_bytes == 456
+        assert refilled[0].verified and refilled[0].matched
+        assert refilled[1:] == filled[1:]
 
 
 def test_the_rom_user_note_columns_revision_reverses_and_replays():
@@ -947,6 +993,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
     """0148 rates existing ROMs and keeps mirroring the rating into roms_facets."""
     migration = _load_migration("0148_rom_age_limits.py")
     min_age_index = _load_migration("0156_roms_platform_min_age_index.py")
+    wider_facets = _load_migration("0183_widen_roms_facets.py")
     rated = make_rom(
         platform,
         "Rated",
@@ -967,6 +1014,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
     with sync_engine.begin() as connection:
         before = {table: _schema_of(connection, table) for table in tables}
         with Operations.context(MigrationContext.configure(connection)):
+            wider_facets.downgrade()
             min_age_index.downgrade()
             migration.downgrade()
             assert not has_column(connection, "roms", "min_age")
@@ -976,7 +1024,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
             migration.upgrade()
             migration.upgrade()
             min_age_index.upgrade()
-            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
+            wider_facets.upgrade()
 
         assert ages(connection, "roms", "id") == {rated.id: 16, unrated.id: None}
         assert ages(connection, "roms_facets", "rom_id") == {
@@ -1251,6 +1299,7 @@ def test_the_gog_identity_keys_revision_groups_a_platforms_copies(
         }
 
 
+@pytest.mark.leaves_wrong_ranks
 @pytest.mark.parametrize(
     ("field", "provider"), [("demozoo_id", 10), ("pouet_id", 11), ("csdb_id", 12)]
 )
@@ -1415,6 +1464,7 @@ def test_the_ifdb_revision_downgrades_its_rows_back_out_of_the_facets(
             assert mirrored(connection) == ([], [], set())
 
             migration.upgrade()
+            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
 
         assert _schema_of(connection, "roms") == before
 

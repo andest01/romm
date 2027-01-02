@@ -15,6 +15,7 @@ from sqlalchemy import (
     TIMESTAMP,
     BigInteger,
     Boolean,
+    Double,
     Enum,
     FetchedValue,
     Float,
@@ -860,7 +861,7 @@ class RomMetadata(BaseModel):
 
 
 class RomFacets(BaseModel):
-    """Narrow mirror of the per-ROM values that back the filter dropdowns.
+    """Narrow mirror of the per-ROM values that back the filter dropdowns and the gallery.
 
     The same values live on `roms` (as STORED generated columns, plus the
     region/language/tag columns), but those rows also carry the raw provider
@@ -871,7 +872,66 @@ class RomFacets(BaseModel):
 
     __tablename__ = "roms_facets"
 
-    __table_args__ = (Index("idx_roms_facets_platform_id", "platform_id"),)
+    __table_args__ = (
+        Index(
+            "idx_roms_facets_name",
+            "name_sort_key",
+            "rom_id",
+            "group_id",
+            "version_rank",
+            "platform_id",
+            "min_age",
+            "matched",
+            "missing",
+            "physical",
+            "verified",
+            "fs_size_bytes",
+            "rating",
+            "release_date",
+            "hltb_main_story",
+            "added_at",
+        ),
+        Index(
+            "idx_roms_facets_group",
+            "group_id",
+            "version_rank",
+            "rom_id",
+            "platform_id",
+            "min_age",
+            "matched",
+            "missing",
+            "physical",
+            "verified",
+            "rating",
+            "release_date",
+            "hltb_main_story",
+        ),
+        Index(
+            "idx_roms_facets_platform_name",
+            "platform_id",
+            "name_sort_key",
+            "rom_id",
+            "group_id",
+            "version_rank",
+            "min_age",
+            "matched",
+            "missing",
+            "physical",
+            "verified",
+        ),
+        Index(
+            "idx_roms_facets_rom",
+            "rom_id",
+            "group_id",
+            "version_rank",
+            "platform_id",
+            "min_age",
+            "matched",
+            "missing",
+            "physical",
+            "verified",
+        ),
+    )
 
     rom_id: Mapped[int] = mapped_column(
         ForeignKey("roms.id", ondelete="CASCADE"), primary_key=True
@@ -922,6 +982,24 @@ class RomFacets(BaseModel):
     gamelist_id: Mapped[str | None] = mapped_column(String(length=100), default=None)
     libretro_id: Mapped[str | None] = mapped_column(String(length=64), default=None)
     min_age: Mapped[int | None] = mapped_column(Integer(), default=None)
+
+    group_id: Mapped[int | None] = mapped_column(Integer(), default=None)
+    version_rank: Mapped[int] = mapped_column(SmallInteger(), server_default="1")
+    matched: Mapped[bool] = mapped_column(server_default=false())
+    missing: Mapped[bool] = mapped_column(server_default=false())
+    physical: Mapped[bool] = mapped_column(server_default=false())
+    verified: Mapped[bool] = mapped_column(server_default=false())
+    name_sort_key: Mapped[str | None] = mapped_column(
+        String(length=NAME_SORT_KEY_MAX_LENGTH), default=None
+    )
+    titles: Mapped[str | None] = mapped_column(ExactText(), default=None, deferred=True)
+    fs_size_bytes: Mapped[int] = mapped_column(BigInteger(), server_default="0")
+    rating: Mapped[float | None] = mapped_column(Double(), default=None)
+    release_date: Mapped[int | None] = mapped_column(BigInteger(), default=None)
+    hltb_main_story: Mapped[int | None] = mapped_column(BigInteger(), default=None)
+    added_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), default=None
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()
@@ -2015,7 +2093,16 @@ class RomUser(BaseModel):
         UniqueConstraint("rom_id", "user_id", name="unique_rom_user_props"),
         # `unique_rom_user_props` leads with `rom_id` and so only covers the
         # gallery's outer join; these cover starting from this table instead.
-        Index("ix_rom_user_user_rom", "user_id", "rom_id"),
+        Index(
+            "ix_rom_user_user_rom_played",
+            "user_id",
+            "rom_id",
+            "last_played",
+            "hidden",
+            "is_main_sibling",
+        ),
+        Index("ix_rom_user_user_hidden", "user_id", "hidden", "rom_id"),
+        Index("ix_rom_user_user_main", "user_id", "is_main_sibling", "rom_id"),
         Index("ix_rom_user_user_last_played", "user_id", "last_played"),
     )
 

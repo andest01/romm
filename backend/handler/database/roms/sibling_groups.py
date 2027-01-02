@@ -14,6 +14,8 @@ from models.rom import Rom, RomIdentityKey, RomSiblingGroup
 from utils.database import is_postgresql
 from utils.sibling_groups import sibling_groups
 
+from .version_rank import queue_rank_check
+
 IdentityKey = tuple[int, int, str]
 
 # The most parameters a single IN list carries.
@@ -87,6 +89,7 @@ def regroup(session: Session, rom_ids: Collection[int]) -> None:
         visited |= frontier
 
     _write(session, sibling_groups(key_rows), scope=visited)
+    queue_rank_check(session, visited)
 
 
 def rebuild(session: Session, platform_ids: Collection[int] | None = None) -> None:

@@ -289,6 +289,18 @@ RECOMPUTE_NAME_SORT_KEYS_SPEC: Final = TaskSpec(
     manual_run=True,
 )
 
+RECOMPUTE_VERSION_RANKS_SPEC: Final = TaskSpec(
+    implementation="tasks.manual.recompute_version_ranks.recompute_version_ranks_task",
+    title="Recompute version ranks",
+    description=(
+        "Check which ROMs are versions of the same game, and rank them with the "
+        "region priority in scan.priority.region."
+    ),
+    task_type=TaskType.UPDATE,
+    enabled=True,
+    manual_run=True,
+)
+
 RECOMPUTE_SAVE_CONTENT_HASHES_SPEC: Final = TaskSpec(
     implementation="tasks.manual.recompute_save_content_hashes.recompute_save_content_hashes_task",
     title="Recompute save content hashes",
@@ -348,6 +360,7 @@ MANUAL_TASKS: Final[dict[str, TaskSpec]] = {
     "sync_folder_scan": SYNC_FOLDER_SCAN_SPEC,
     "recompute_save_content_hashes": RECOMPUTE_SAVE_CONTENT_HASHES_SPEC,
     "recompute_name_sort_keys": RECOMPUTE_NAME_SORT_KEYS_SPEC,
+    "recompute_version_ranks": RECOMPUTE_VERSION_RANKS_SPEC,
     "convert_library": CONVERT_LIBRARY_SPEC,
 }
 

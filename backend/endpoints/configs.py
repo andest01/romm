@@ -36,6 +36,7 @@ from handler.metadata import meta_hasheous_handler
 from logger.logger import log
 from models.audit_event import AuditAction, AuditTargetType
 from models.platform import PLATFORM_SLUG_MAX_LENGTH
+from tasks.registry import enqueue_task
 from utils.filesystem import check_folder_name, check_plain_text
 from utils.router import APIRouter
 from utils.validation import ValueList
@@ -477,6 +478,7 @@ async def update_scan_settings(request: Request, payload: ScanSettingsPayload) -
     # cached gallery sidecar is stale the moment the order changes.
     if region_priority_changed:
         db_rom_handler.invalidate_filter_values_cache()
+        enqueue_task("recompute_version_ranks")
 
 
 @protected_route(

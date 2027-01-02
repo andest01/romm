@@ -19,6 +19,7 @@ import pytest
 from alembic.script import ScriptDirectory
 from hypothesis import settings
 from joserfc import jwt
+from pytest_mock import MockerFixture
 from sqlalchemy import (
     Connection,
     Engine,
@@ -53,6 +54,7 @@ from handler.database import (
     db_user_handler,
 )
 from handler.database.base_handler import sync_engine
+from handler.database.roms.version_rank import repair_wrong_ranks
 from handler.filesystem import fs_asset_handler, fs_retroarch_sync_handler
 from handler.metadata.launchbox_handler.types import LAUNCHBOX_METADATA_STORE
 from logger.formatter import SENSITIVE_KEYS
@@ -467,6 +469,16 @@ def _clear_tables() -> None:
         for table, has_any in zip(tables, dirty, strict=True):
             if has_any:
                 s.execute(table.delete())
+
+
+@pytest.fixture(autouse=True)
+def no_wrong_version_ranks(
+    clear_database: None, mocker: MockerFixture, request: pytest.FixtureRequest
+) -> Iterator[None]:
+    """Fail a test that leaves a stored version rank wrong, whichever code saved it."""
+    yield
+    if request.node.get_closest_marker("leaves_wrong_ranks") is None:
+        assert repair_wrong_ranks() == 0, "a write left a wrong version rank"
 
 
 @pytest.fixture(autouse=True)
