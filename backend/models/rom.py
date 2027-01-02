@@ -860,6 +860,34 @@ class RomMetadata(BaseModel):
         return next(iter(self.publishers or companies[1:2]), None)
 
 
+class Game(BaseModel):
+    """What a ROM is a copy of, on one platform. Every ROM has exactly one.
+
+    Triggers create, name and remove games as `roms_facets` changes. Only the
+    grouping code moves a ROM to another game.
+    """
+
+    __tablename__ = "games"
+
+    __table_args__ = (
+        Index("idx_games_name", "name_sort_key", "id", "platform_id"),
+        Index("idx_games_platform_name", "platform_id", "name_sort_key", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
+    platform_id: Mapped[int] = mapped_column(
+        ForeignKey("platforms.id", ondelete="CASCADE")
+    )
+    name_sort_key: Mapped[str] = mapped_column(String(length=NAME_SORT_KEY_MAX_LENGTH))
+
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+
 class RomFacets(BaseModel):
     """Narrow mirror of the per-ROM values that back the filter dropdowns and the gallery.
 
@@ -893,6 +921,23 @@ class RomFacets(BaseModel):
         Index(
             "idx_roms_facets_group",
             "group_id",
+            "prerelease",
+            "primary_region",
+            "version_name",
+            "rom_id",
+            "platform_id",
+            "min_age",
+            "matched",
+            "missing",
+            "physical",
+            "verified",
+            "rating",
+            "release_date",
+            "hltb_main_story",
+        ),
+        Index(
+            "idx_roms_facets_game",
+            "game_id",
             "prerelease",
             "primary_region",
             "version_name",
@@ -983,6 +1028,9 @@ class RomFacets(BaseModel):
     min_age: Mapped[int | None] = mapped_column(Integer(), default=None)
 
     group_id: Mapped[int | None] = mapped_column(Integer(), default=None)
+    game_id: Mapped[int] = mapped_column(
+        ForeignKey("games.id", name="fk_roms_facets_game_id")
+    )
     prerelease: Mapped[bool] = mapped_column(server_default=false())
     primary_region: Mapped[str | None] = mapped_column(String(length=50), default=None)
     version_name: Mapped[str | None] = mapped_column(

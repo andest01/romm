@@ -420,6 +420,7 @@ def test_the_unused_index_revision_reverses_and_replays():
 
 def test_the_wider_facets_revision_reverses_replays_and_fills(platform: Platform):
     migration = _load_migration("0183_widen_roms_facets.py")
+    games = _load_migration("0184_games.py")
     first = make_rom(
         platform,
         "Zephyr Quest (USA)",
@@ -445,6 +446,7 @@ def test_the_wider_facets_revision_reverses_replays_and_fills(platform: Platform
         ]
 
         with Operations.context(MigrationContext.configure(connection)):
+            games.downgrade()
             migration.downgrade()
             assert not has_column(connection, "roms_facets", "titles")
             connection.execute(
@@ -455,12 +457,53 @@ def test_the_wider_facets_revision_reverses_replays_and_fills(platform: Platform
             migration.downgrade()
             migration.upgrade()
             migration.upgrade()
+            games.upgrade()
 
         assert {t: _schema_of(connection, t) for t in tables} == before
         refilled = connection.execute(gallery).all()
         assert refilled[0].fs_size_bytes == 456
         assert refilled[0].verified and refilled[0].matched
         assert refilled[1:] == filled[1:]
+
+
+def test_the_games_revision_reverses_replays_and_fills(platform: Platform):
+    migration = _load_migration("0184_games.py")
+    first = make_rom(platform, "Zephyr Quest (USA)", igdb_id=5)
+    second = make_rom(platform, "Aardvark Quest (Japan)", igdb_id=5)
+    alone = make_rom(platform, "Marigold")
+    tables = ("roms_facets", "games")
+
+    with sync_engine.begin() as connection:
+        before = {table: _schema_of(connection, table) for table in tables}
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            assert not sa.inspect(connection).has_table("games")
+            assert not has_column(connection, "roms_facets", "game_id")
+            migration.downgrade()
+            migration.upgrade()
+            migration.upgrade()
+
+        assert {table: _schema_of(connection, table) for table in tables} == before
+        games = connection.execute(
+            sa.text(
+                "SELECT f.rom_id, f.game_id, g.name_sort_key FROM roms_facets f"
+                " JOIN games g ON g.id = f.game_id ORDER BY f.rom_id"
+            )
+        ).all()
+        assert [tuple(row) for row in games] == [
+            (first.id, first.id, second.name_sort_key),
+            (second.id, first.id, second.name_sort_key),
+            (alone.id, alone.id, alone.name_sort_key),
+        ]
+
+    # The next game gets a fresh id, and the triggers are back.
+    added = make_rom(platform, "Later")
+    with sync_engine.connect() as connection:
+        game_id = connection.execute(
+            sa.text("SELECT game_id FROM roms_facets WHERE rom_id = :id"),
+            {"id": added.id},
+        ).scalar_one()
+    assert game_id not in {row.game_id for row in games}
 
 
 def test_the_rom_user_note_columns_revision_reverses_and_replays():
@@ -994,6 +1037,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
     migration = _load_migration("0148_rom_age_limits.py")
     min_age_index = _load_migration("0156_roms_platform_min_age_index.py")
     wider_facets = _load_migration("0183_widen_roms_facets.py")
+    games = _load_migration("0184_games.py")
     rated = make_rom(
         platform,
         "Rated",
@@ -1014,6 +1058,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
     with sync_engine.begin() as connection:
         before = {table: _schema_of(connection, table) for table in tables}
         with Operations.context(MigrationContext.configure(connection)):
+            games.downgrade()
             wider_facets.downgrade()
             min_age_index.downgrade()
             migration.downgrade()
@@ -1025,6 +1070,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
             migration.upgrade()
             min_age_index.upgrade()
             wider_facets.upgrade()
+            games.upgrade()
 
         assert ages(connection, "roms", "id") == {rated.id: 16, unrated.id: None}
         assert ages(connection, "roms_facets", "rom_id") == {

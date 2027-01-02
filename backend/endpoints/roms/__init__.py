@@ -93,6 +93,7 @@ from handler.database import (
     db_save_handler,
 )
 from handler.database.base_handler import statement_timeout, sync_session
+from handler.database.roms.games_page import GamesQuery
 from handler.database.roms.rom_filters import RomFilterParams, RomFiltersDict
 from handler.database.roms_handler import (
     sorts_by_rom_user_column,
@@ -1042,6 +1043,39 @@ def get_roms(
                 and not parsed_released_days
             )
             is_unscoped = not filters.has_scope() and is_unfiltered
+
+            if (
+                is_unfiltered
+                and not released_before_year
+                and filters.group_by_meta_id
+                and sort_key.column is Rom.name_sort_key
+                and (is_unscoped or filters.has_only_platform_scope())
+            ):
+                games_page, every_id = db_rom_handler.get_games_page(
+                    GamesQuery(
+                        user_id=request.user.id,
+                        visibility=perms.rom_visibility,
+                        platform_ids=filters.platform_ids or (),
+                        descending=order_dir == "desc",
+                    ),
+                    limit=params.limit,
+                    offset=params.offset,
+                    with_ids=with_rom_id_index,
+                    with_index=with_char_index or with_total,
+                )
+                with sync_session.begin() as session:
+                    return CustomLimitOffsetPage(
+                        items=_hydrate(session, games_page.rom_ids),
+                        total=(
+                            games_page.total
+                            if with_total or with_rom_id_index
+                            else None
+                        ),
+                        limit=params.limit,
+                        offset=params.offset,
+                        char_index=dict(games_page.letters) if with_char_index else {},
+                        rom_id_index=every_id,
+                    )
 
             # One key for both ordered sidecars: the same request must not read the
             # char index and the id index under different per-user versions.

@@ -38,7 +38,9 @@ def representative_order(
     return order
 
 
-def region_rank() -> ColumnElement[Any]:
+def region_rank(
+    primary_region: QueryableAttribute[str | None] = Rom.generated_primary_region,
+) -> ColumnElement[Any]:
     """Rank a rom by where its region sits in the configured region priority.
 
     Reads the generated scalar rather than the `regions` JSON so the dedup
@@ -55,7 +57,7 @@ def region_rank() -> ColumnElement[Any]:
 
     return case(
         ranks,
-        value=Rom.generated_primary_region,
+        value=primary_region,
         else_=max(ranks.values()) + 1,
     )
 

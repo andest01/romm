@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from decorators.database import INJECTED_SESSION, begin_session
 from handler.auth.rom_visibility import UNRESTRICTED, RomVisibilityFilter
+from handler.database.roms import sibling_groups
 from models.platform import Platform
 from models.rom import Rom
 
@@ -203,6 +204,7 @@ class DBPlatformsHandler(DBBaseHandler):
         id: int,
         session: Session = INJECTED_SESSION,
     ) -> None:
+        sibling_groups.lock_platforms(session, [id])
         # Remove all roms from that platforms first
         session.execute(
             delete(Rom)

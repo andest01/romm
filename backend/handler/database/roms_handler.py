@@ -58,6 +58,7 @@ from adapters.services.sigil import SIGIL_FILE_COLUMNS
 from decorators.database import INJECTED_SESSION, begin_session
 from exceptions.database_exceptions import RomFileOwnerChangedError
 from handler.auth.rom_visibility import UNRESTRICTED, RomVisibilityFilter
+from handler.database.roms.games_page import GamesPage, GamesQuery
 from handler.database.roms.rom_filters import (
     NO_STATUS,
     ROM_FILTER_SPECS,
@@ -979,6 +980,11 @@ class DBRomsHandler(DBBaseHandler):
             state.attrs[column].history.has_changes()
             for column in IDENTITY_KEY_SOURCE_COLUMNS
         )
+        if identity_changed or state.attrs["name_sort_key"].history.has_changes():
+            # Before the flush: MariaDB's insert share-locks the platform, and two
+            # savers then deadlock upgrading it.
+            moved_from = state.attrs["platform_id"].history.deleted
+            sibling_groups.lock_platforms(session, {rom.platform_id, *moved_from})
         session.flush()
         if identity_changed:
             sibling_groups.regroup(session, [rom.id])
@@ -2465,6 +2471,23 @@ class DBRomsHandler(DBBaseHandler):
             _store_versioned_cache(group_key, version, groups)
         return (cached_ids or ids) if with_ids else [], groups
 
+    @begin_session
+    def get_games_page(
+        self,
+        games: GamesQuery,
+        *,
+        limit: int,
+        offset: int,
+        with_ids: bool,
+        with_index: bool,
+        session: Session = INJECTED_SESSION,
+    ) -> tuple[GamesPage, list[int]]:
+        """Read one window of the gallery, and every tile's ID when `with_ids` is set."""
+        page = games.page(
+            session, limit=limit, offset=offset, with_index=with_index or with_ids
+        )
+        return page, games.every_rom_id(session) if with_ids else []
+
     def _gallery_bucket(
         self,
         query: RomSelect,
@@ -3105,6 +3128,8 @@ class DBRomsHandler(DBBaseHandler):
             ):
                 physical_key = FileKey.of_physical(stored)
 
+        if data.keys() & (IDENTITY_KEY_SOURCE_COLUMNS | {"name_sort_key"}):
+            sibling_groups.lock_platforms_of(session, [id])
         session.execute(
             update(Rom)
             .where(Rom.id == id)
@@ -3240,6 +3265,7 @@ class DBRomsHandler(DBBaseHandler):
         id: int,
         session: Session = INJECTED_SESSION,
     ) -> None:
+        sibling_groups.lock_platforms_of(session, [id])
         # Read the siblings first, since deleting the ROM cascades to its group row.
         former_siblings = sibling_groups.group_members(session, [id]) - {id}
         session.execute(
