@@ -258,11 +258,19 @@ def _replay(connection: sa.Connection, filename: str) -> None:
 # one narrows them to its own column list, so a test that does replays this one.
 FACET_TRIGGERS_REVISION = "0175_ifdb_metadata.py"
 
+UNUSED_INDEXES_REVISION = "0182_drop_unused_rom_indexes.py"
+
+
+def _restore_facet_triggers() -> None:
+    _load_migration(FACET_TRIGGERS_REVISION).upgrade()
+    _load_migration(UNUSED_INDEXES_REVISION).upgrade()
+
+
 # The last revision to define the `rom_identity_keys` triggers.
 IDENTITY_TRIGGERS_REVISION = "0181_demoscene_identity_keys.py"
 
 
-# None of these is touched by a later revision, so replaying one over the
+# Only 0182 touches any of these later, so replaying one and then 0182 over the
 # migrated schema has to leave that schema exactly as it found it.
 @pytest.mark.parametrize(
     "filename,table",
@@ -325,9 +333,11 @@ def test_a_revision_replayed_over_the_migrated_schema_is_a_no_op(
     with sync_engine.begin() as connection:
         before = _schema_of(connection, table)
         _replay(connection, filename)
+        _replay(connection, UNUSED_INDEXES_REVISION)
 
         assert _schema_of(connection, table) == before
         _replay(connection, FACET_TRIGGERS_REVISION)
+        _replay(connection, UNUSED_INDEXES_REVISION)
 
 
 def test_the_rom_file_category_revision_adds_game_to_an_enum_made_without_it():
@@ -393,6 +403,29 @@ def test_the_play_session_sync_link_revision_reverses_and_replays():
 
         assert not has_column(connection, "play_sessions", "sync_session_id")
         assert _schema_of(connection, "play_sessions") == before
+
+
+def test_the_unused_index_revision_reverses_and_replays():
+    migration = _load_migration(UNUSED_INDEXES_REVISION)
+
+    with sync_engine.begin() as connection:
+        dropped = {name for name, _ in migration.PROVIDER_ID_INDEXES}
+        if is_postgresql(connection):
+            dropped |= {name for name, _ in migration.POSTGRESQL_TRIGRAM_INDEXES}
+        before = _schema_of(connection, "roms")
+        assert not dropped & before[1].keys()
+
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            assert (
+                _schema_of(connection, "roms")[1].keys() - before[1].keys() == dropped
+            )
+
+            migration.downgrade()
+            migration.upgrade()
+            migration.upgrade()
+
+        assert _schema_of(connection, "roms") == before
 
 
 def test_the_rom_user_note_columns_revision_reverses_and_replays():
@@ -953,7 +986,7 @@ def test_the_age_limits_revision_reverses_replays_and_fills(platform: Platform):
             migration.upgrade()
             migration.upgrade()
             min_age_index.upgrade()
-            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
+            _restore_facet_triggers()
 
         assert ages(connection, "roms", "id") == {rated.id: 16, unrated.id: None}
         assert ages(connection, "roms_facets", "rom_id") == {
@@ -1008,7 +1041,7 @@ def test_the_release_types_revision_reverses_replays_and_fills(platform: Platfor
 
             migration.upgrade()
             migration.upgrade()
-            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
+            _restore_facet_triggers()
 
         expected = {
             hack.id: ["hack", "unlicensed"],
@@ -1165,7 +1198,7 @@ def test_the_gog_revision_reverses_and_replays(platform: Platform):
 
             migration.upgrade()
             migration.upgrade()
-            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
+            _restore_facet_triggers()
 
         assert {
             table: _schema_of(connection, table) for table in ("roms", "roms_facets")
@@ -1346,7 +1379,7 @@ def test_the_arcadedb_revision_downgrades_its_rows_back_out_of_the_facets(
             assert mirrored(connection) == ([], None, set())
 
             migration.upgrade()
-            _load_migration(FACET_TRIGGERS_REVISION).upgrade()
+            _restore_facet_triggers()
 
         assert _schema_of(connection, "roms") == before
 
@@ -1392,6 +1425,7 @@ def test_the_ifdb_revision_downgrades_its_rows_back_out_of_the_facets(
             assert mirrored(connection) == ([], [], set())
 
             migration.upgrade()
+            _load_migration(UNUSED_INDEXES_REVISION).upgrade()
 
         assert _schema_of(connection, "roms") == before
 

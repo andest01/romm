@@ -1142,7 +1142,6 @@ class Rom(BaseModel):
         Index("idx_roms_moby_id", "moby_id"),
         Index("idx_roms_ss_id", "ss_id"),
         Index("idx_roms_ra_id", "ra_id", "id", "name_sort_key"),
-        Index("idx_roms_sgdb_id", "sgdb_id"),
         Index("idx_roms_launchbox_id", "launchbox_id"),
         Index("idx_roms_hasheous_id", "hasheous_id"),
         Index("idx_roms_tgdb_id", "tgdb_id"),
@@ -1165,10 +1164,6 @@ class Rom(BaseModel):
         Index("idx_roms_csdb_id", "csdb_id"),
         Index("idx_roms_steam_id", "steam_id"),
         Index("idx_roms_gog_id", "gog_id"),
-        Index("idx_roms_arcadedb_id", "arcadedb_id"),
-        Index("idx_roms_ifdb_id", "ifdb_id"),
-        Index("idx_roms_gamelist_id", "gamelist_id"),
-        Index("idx_roms_libretro_id", "libretro_id"),
         Index("idx_roms_title_id", "title_id"),
         # Searching the gallery by a hash digest
         Index("idx_roms_crc_hash", "crc_hash"),
